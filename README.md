@@ -32,18 +32,22 @@ The whole simulator is that one file.
 The Music Player example is a complete simulated media-player app: a
 now-playing screen (song, album, artist, a generated art block per track, a
 smoothly interpolated progress bar, and an "up next" line — no title bar and
-no instruction line, so the text runs large; BT status, the sleep countdown
-and the lock marker are small corner marks), swipe left for next track,
-swipe right for
-previous track (or restart if more than 3 seconds in), a long hold to
-play/pause, swipe down for a tap-to-play track list, B2 for next track,
-shaking the device shuffles to a random track, and settings on B1 that
+no instruction line, so the text runs large; BT status, battery percent,
+the screen-off countdown and the lock marker are small corner marks),
+swipe left for next track, swipe right for previous track (or restart if
+more than 3 seconds in), a long hold to play/pause, dragging on the
+progress bar to seek, swipe down for a tap-to-play track list, B2 (its job
+is configurable: next, shuffle, or nothing), shaking the device shuffles
+to a random track, and settings on B1 that
 slide up from below (inside settings, B2 scrolls to the next page). Each
-setting — in menu order: volume, play mode (shuffle / repeat), time till
-sleep, brightness (10–100, so it can never be set too dim to see), hold-to-
-flip, BT connect, swipe gate, time to pause, a touch lock (hold the screen
-3 seconds on the Lock page to lock touch and return to now playing; hold
-3 seconds again to unlock), and a gestures reference page — has its own
+setting — in menu order: volume, play mode (shuffle / repeat), playback
+speed (0.5x–2x), brightness (10–100, so it can never be set too dim to
+see), hold-to-flip, screen off (blanks the display after inactivity to
+save battery; the music keeps playing), BT connect (if the phone drops
+while playing, playback auto-pauses), swipe gate, time to pause, the B2
+button's job, a touch lock (hold the screen 3 seconds on the Lock page to
+lock touch and return to now playing; hold 3 seconds again to unlock),
+and a gestures reference page — has its own
 page; swipe up/down moves between pages. All transitions are smooth rolling
 slides whose parameters (durations, distances, edge-zone width, snap
 stickiness) are exposed as named constants at the top of the sketch, and a
@@ -100,15 +104,18 @@ exactly what is supported.
 
 ## Test status
 
-Verified with automated harnesses driving the page's real script: 62/62
+Verified with automated harnesses driving the page's real script: 82/82
 checks passed — all five examples build and run, and the Music Player checks
 cover the song roll, B2 next-track, hold play/pause, the track list jump,
-all ten settings pages in their new order, the 10% brightness floor,
-B2 page scrolling (including the wrap from Gestures back to Volume), the touch lock and unlock holds,
-shake-to-shuffle, the square tilt pad reaching full tilt in the corners,
-finger-position scrubbing (brightness, sleep,
-swipe gate in percent, volume), edge-tap stepping, sleep applying on
-release, the play-mode page (shuffle toggle, repeat cycling), hold-to-flip,
+the seek bar, all twelve settings pages in their order, the 10% brightness
+floor, settings persisting across a restart (simulated NVS), the B2 button
+page (tap to set, B2 shuffling when set to Shuffle), B2 page scrolling
+(including the wrap from Gestures back to Volume), the touch lock and
+unlock holds, BT pairing and disconnect auto-pause, shake-to-shuffle, the
+square tilt pad reaching full tilt in the corners, finger-position
+scrubbing (brightness, screen off, swipe gate in percent, volume, speed),
+edge-tap stepping, screen-off applying on release, the play-mode page
+(shuffle toggle, repeat cycling), hold-to-flip,
 the end-of-pages bounce, settings closing, the host sleep-timeout panel,
 the swipe gate no longer gating vertical menu swipes (while horizontal
 swipes stay gated), the editor minimise button, the side-column layout,
