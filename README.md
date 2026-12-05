@@ -30,13 +30,26 @@ The whole simulator is that one file.
 ## Music Player example and the extended HAL
 
 The Music Player example is a complete simulated media-player app: a
-now-playing screen (song, album, artist, progress), swipe left for next track,
-swipe right for previous track (or restart if more than 3 seconds in), a long
-hold to play/pause, and settings on B1 that slide up from below. Each setting
-— BT connect, brightness, time till sleep, swipe gate, time to pause, and
-hold-to-flip — has its own page; swipe up/down moves between pages, and every
-transition is animated, including song changes, where the new track's info
-slides in from the side. Every setting takes real effect in the sim.
+now-playing screen (song, album, artist, a generated art block per track, a
+smoothly interpolated progress bar, an "up next" line, and a sleep countdown
+chip when a sleep timeout is set), swipe left for next track, swipe right for
+previous track (or restart if more than 3 seconds in), a long hold to
+play/pause, swipe down for a tap-to-play track list, B2 for next track, and
+settings on B1 that slide up from below. Each setting — BT connect,
+brightness, time till sleep, swipe gate, time to pause, volume, play mode
+(shuffle / repeat), hold-to-flip, and a gestures reference page — has its own
+page; swipe up/down moves between pages. All transitions are smooth rolling
+slides whose parameters (durations, distances, edge-zone width, snap
+stickiness) are exposed as named constants at the top of the sketch, and a
+new gesture mid-slide retargets the animation from where it currently is.
+Song changes roll both ways: the old track slides out as the new one slides
+in, and long titles scroll gently after a pause. On the value pages
+(brightness, sleep, gate, pause, volume) the setting follows your finger
+position on a scrub track — sequential options sit on a tick strip with a
+sticky snap at each boundary — tapping the far left/right edge steps the
+value down/up, a large readout bubble follows your finger while scrubbing,
+and the sleep timeout applies only when you lift your finger. Every setting
+takes real effect in the sim.
 
 It runs on HAL extensions added for it, all documented in the page's HAL
 Reference panel:
@@ -50,8 +63,11 @@ Reference panel:
 - Simulated Bluetooth: pairing calls plus a virtual phone in the Controls
   panel that can pair only during the 30-second advertising window.
 - Simulated media: a host playlist with play / pause / next / previous /
-  restart / seek, track title / artist / album, and a position that advances
-  while playing. No real audio is decoded and no real Bluetooth radio exists —
+  restart / seek, track title / artist / album, per-track lookup, next-track
+  title, a position that advances while playing (seconds and milliseconds),
+  volume, and shuffle / repeat modes that are honoured when a track ends.
+  `sleepRemainingMs()` reports the time left before the panel blanks.
+  No real audio is decoded and no real Bluetooth radio exists —
   both are labelled simulated in the UI and the HAL Reference.
 
 ## The sim build is not the Arduino build
@@ -68,15 +84,20 @@ exactly what is supported.
 
 ## Test status
 
-Verified with automated harnesses driving the page's real script: 25/25
+Verified with automated harnesses driving the page's real script: 41/41
 checks passed — all five examples build and run, and the Music Player checks
-cover the song-change slide animation, all six settings pages opening with
-their own content, brightness / sleep / swipe-gate / time-to-pause values
-changing from their pages, hold-to-flip, settings closing, and hold-to-pause
-on the main page. A separate rotation suite passes 120/120 checks across all
-four panel rotations on both screen orientations (picture, touch mapping,
-and replay agreement) — it caught a real bug where rotation 3 on the
-landscape screen rendered sideways instead of flipped, now fixed.
+cover the song roll, B2 next-track, hold play/pause, the track list jump,
+all nine settings pages, finger-position scrubbing (brightness, sleep,
+swipe gate, volume), edge-tap stepping, sleep applying on release, the
+play-mode page (shuffle toggle, repeat cycling), hold-to-flip, the
+end-of-pages bounce, settings closing, the host sleep-timeout panel, an
+interrupted roll landing two tracks on, and a probe sketch proving
+repeat-one wraps at the track end. The rotation mapping functions are
+unchanged from the build whose dedicated suite passes 120/120 checks across
+all four panel rotations on both screen orientations (picture, touch
+mapping, and replay agreement) — it caught a real bug where rotation 3 on
+the landscape screen rendered sideways instead of flipped, now fixed;
+touch round-trips were re-verified for this build.
 Not verified live: the file-picker paths (Open .ino, SD upload) and the
 animations' smoothness (verified by code and offset sampling, not by eye).
 This is a simulator — there is no hardware test status to report.
