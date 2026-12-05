@@ -250,6 +250,7 @@
         <option value="paint">Touch Paint</option>
         <option value="dash">Dashboard</option>
         <option value="hold">Hold &amp; Buttons</option>
+        <option value="music">Music Player</option>
       </select>
       <button id="buildBtn" type="button">Build &amp; Run</button>
       <span id="status">—</span>
@@ -353,13 +354,30 @@
         </div>
         <div class="ctl-row">
           <label for="brightSlider">Brightness</label>
-          <input type="range" id="brightSlider" min="10" max="100" step="1" value="100" />
+          <input type="range" id="brightSlider" min="1" max="100" step="1" value="100" />
           <output id="brightOut">100%</output>
         </div>
         <div class="ctl-buttons">
           <button id="shakeBtn" type="button">Shake</button>
           <button id="sdBtn" type="button">SD card: Present</button>
         </div>
+
+        <div class="subhead">Virtual phone — Bluetooth (simulated)</div>
+        <p class="note-sm" id="btStatus">Phone: not paired. A sketch starts pairing with btStartPairing(); this phone can pair only during the 30-second advertising window.</p>
+        <div class="ctl-buttons">
+          <button id="btPairBtn" type="button">Pair phone</button>
+          <button id="btDiscBtn" type="button">Disconnect phone</button>
+        </div>
+
+        <div class="subhead">Playlist — media (simulated)</div>
+        <p class="note-sm" id="mediaStatus">—</p>
+        <div class="ctl-buttons">
+          <button id="medPrevBtn" type="button">Prev</button>
+          <button id="medPlayBtn" type="button">Play / Pause</button>
+          <button id="medNextBtn" type="button">Next</button>
+          <button id="medStopBtn" type="button">Stop</button>
+        </div>
+        <p class="note-sm">Simulated playback only: the position advances while playing, but no audio is decoded or played.</p>
 
         <div class="subhead">Tilt orb — drag to tilt</div>
         <div class="orb-wrap">
@@ -409,6 +427,9 @@
         </div>
         <p class="note-sm">The sketch sees this set through sdCount() / sdName(i) / sdSize(i) / sdRead(i) / sdReadNamed(name). Binary uploads keep their byte size; text content is stored for text files.</p>
         <div class="readout">
+          <span>Display: <b id="dispOut">awake</b> · Sleep timeout: <b id="sleepOut">off</b></span>
+          <span>Bluetooth (sim): <b id="btOut">idle</b></span>
+          <span>Media (sim): <b id="mediaOut">—</b></span>
           <span>Touch: <b id="touchOut">—</b></span>
           <span>Battery at ADC D16: <b id="voltOut">—</b> (316K / 160K divider)</span>
           <span>Keys: <b>Z</b> = B1, <b>X</b> = B2 (when not typing in the editor)</span>
@@ -434,6 +455,16 @@
             <div class="fn-list">Colours: BLACK WHITE RED GREEN BLUE YELLOW CYAN MAGENTA ORANGE DARKGREY LIGHTGREY — or any RGB565 hex value like 0x07E0.</div>
             <h3>Input</h3>
             <div class="fn-list">touched() · touchX() · touchY() · swiped() · swipeDir() — 0 none, 1 left, 2 right, 3 up, 4 down · buttonB1() · buttonB2()</div>
+            <h3>Touch — extended</h3>
+            <div class="fn-list">tapped() — true once when a short, near-stationary press is released · released() — true once on any release · touchStartX() · touchStartY() — where the current/last press began · touchDeltaX() · touchDeltaY() — current position minus start · touchHeldMs() (alias heldTime()) — how long the current press has been held, 0 when not touching · longPress(ms) — true exactly once per press, at the moment the hold reaches ms · setSwipeGate(px) · getSwipeGate() — the distance a swipe must cross to register (default 24 px, window 800 ms)</div>
+            <h3>Brightness &amp; display power</h3>
+            <div class="fn-list">setBrightness(v) — 1–100, drives the host Brightness slider/dimmer · getBrightness() · displayBlank() — blank the panel now · displayWake() — wake it · displayBlanked() — true while blanked · setSleepTimeout(ms) — host blanks the panel after ms of no touch/button activity (0 = never) and wakes it on the next touch or button press · getSleepTimeout()</div>
+            <h3>Bluetooth — simulated</h3>
+            <div class="fn-list">btBegin(name) — set the advertised device name · btStartPairing() — advertise for 30 s · btStopPairing() · btPairing() (alias btIsPairing()) · btPairingRemaining() — seconds left in the window · btConnected() · btPairedName() — name of the connected phone · btDisconnect()</div>
+            <p>Pairing completes only when the virtual phone in the Controls panel pairs during the advertising window. No real radio is involved.</p>
+            <h3>Media — simulated playlist</h3>
+            <div class="fn-list">mediaPlay() · mediaPause() · mediaToggle() · mediaStop() — stop and rewind · mediaNext() · mediaPrev() · mediaRestart() — back to 0 s on the current track · mediaSeek(sec) · mediaIsPlaying() · mediaTitle() · mediaArtist() · mediaAlbum() · mediaPosition() — seconds into the track, advances while playing · mediaDuration() — seconds · mediaTrackIndex() · mediaTrackCount()</div>
+            <p>The host playlist holds 4 sample tracks. Playback is simulated: position advances and tracks roll over, but no audio is decoded.</p>
             <h3>Board state</h3>
             <div class="fn-list">batteryPercent() · batteryVolts() · imuAX() · imuAY() · imuAZ() · imuGX() · imuGY() · imuGZ() · sdPresent() · sdCount() · sdName(i) · sdSize(i) · sdRead(i) · sdReadNamed(name)</div>
             <p><code>sdRead(i)</code> returns the text content of SD file <code>i</code> (empty string for binary uploads or when no card is inserted). <code>sdReadNamed("/path")</code> does the same by file name. The SD set is writable from the Controls panel — add, edit, delete and upload files there and the sketch sees the edited set on its next read. The sketch itself has no SD write calls in the sim.</p>
@@ -449,7 +480,7 @@
             <h3>Known limits</h3>
             <ul>
               <li>This is the SIM build. It runs your sketch logic against the sim HAL in this page — it is <b>not</b> the Xtensa / Arduino IDE build and does not prove the sketch compiles for real hardware.</li>
-              <li>No WiFi, BLE, PDM mic, or I2S audio. The virtual SD card is writable from the Controls panel (add / edit / delete / upload) and readable from sketches via the sd* calls above; sketches cannot write SD files in the sim.</li>
+              <li>No WiFi, PDM mic, or I2S audio. Bluetooth and media playback are <b>simulated</b>: bt* calls talk to the virtual phone in the Controls panel (no real BLE radio), and media* calls drive a host playlist whose position advances without decoding or playing any audio. The virtual SD card is writable from the Controls panel (add / edit / delete / upload) and readable from sketches via the sd* calls above; sketches cannot write SD files in the sim.</li>
               <li>Sketch library saves and input recordings live in page state only — a reload clears them. Use Download .ino to keep a sketch as a file.</li>
               <li><code>delay()</code> advances virtual time and the sim clock runs on the page's animation frames, so timing is approximate — good for logic, not for measuring FPS or DMA speed.</li>
               <li>A single <code>loop()</code> call has a step budget; a sketch that never returns from <code>loop()</code> is halted and reported, where real hardware would just block.</li>
@@ -506,7 +537,23 @@
         down: false, x: 0, y: 0,
         startX: 0, startY: 0, startT: 0,
         lastX: -1, lastY: -1,
-        swipePending: false, swipeDirVal: 0
+        swipePending: false, swipeDirVal: 0,
+        tappedPending: false, releasedPending: false,
+        longFired: {}
+      },
+      swipeGate: 24,          // px a swipe must cross (setSwipeGate)
+      blanked: false,         // display blanked (sleep timeout or displayBlank)
+      sleepTimeoutMs: 0,      // 0 = sleep disabled
+      lastActivity: 0,        // performance.now() of last touch/button input
+      bt: { deviceName: "XIAO147", pairing: false, pairingEnd: 0, connected: false, name: "" },
+      media: {
+        tracks: [
+          { title: "Midnight Circuit", artist: "Vector Club", album: "Neon Skyline", dur: 214 },
+          { title: "Paper Planes", artist: "The Fieldnotes", album: "Fold and Fly", dur: 187 },
+          { title: "Low Tide", artist: "Marina Waves", album: "Salt Air", dur: 243 },
+          { title: "Copper Sky", artist: "Juniper Vale", album: "Ember Days", dur: 176 }
+        ],
+        idx: 0, playing: false, pos: 0
       },
       imu: { ax: 0, ay: 0, gx: 0, gy: 0, gz: 0, shakeUntil: 0 },
       prog: null,             // loaded program { funcs, genv }
@@ -524,6 +571,35 @@
       return Math.sqrt(Math.max(0, rest));
     }
     function batteryVoltsCalc() { return 3.3 + (S.battery / 100) * 0.9; }
+
+    // ---------------- Simulated media / BT / power helpers ----------------
+    function mediaTrack() { return S.media.tracks[S.media.idx]; }
+    function mediaNextTrack() {
+      S.media.idx = (S.media.idx + 1) % S.media.tracks.length;
+      S.media.pos = 0;
+    }
+    function mediaPrevTrack() {
+      S.media.idx = (S.media.idx - 1 + S.media.tracks.length) % S.media.tracks.length;
+      S.media.pos = 0;
+    }
+    function noteActivity() {
+      S.lastActivity = performance.now();
+      if (S.blanked) S.blanked = false; // any input wakes the panel
+    }
+    // Runs every frame: advances simulated playback, ends the BT pairing
+    // window, and enforces the sleep timeout (blank after inactivity).
+    function updateSimSystems(dt) {
+      var m = S.media;
+      if (m.playing) {
+        m.pos += dt / 1000;
+        if (m.pos >= mediaTrack().dur) mediaNextTrack();
+      }
+      if (S.bt.pairing && performance.now() > S.bt.pairingEnd) S.bt.pairing = false;
+      if (S.sleepTimeoutMs > 0 && !S.blanked && S.lastActivity &&
+          performance.now() - S.lastActivity > S.sleepTimeoutMs) {
+        S.blanked = true;
+      }
+    }
 
     // ---------------- Virtual SD (writable from the Controls panel) ----------------
     var SD_FILES = [
@@ -1505,6 +1581,81 @@
         return false;
       },
       swipeDir: function () { return S.touch.swipeDirVal; },
+      tapped: function () {
+        if (S.touch.tappedPending) { S.touch.tappedPending = false; return true; }
+        return false;
+      },
+      released: function () {
+        if (S.touch.releasedPending) { S.touch.releasedPending = false; return true; }
+        return false;
+      },
+      touchStartX: function () { return S.touch.startX; },
+      touchStartY: function () { return S.touch.startY; },
+      touchDeltaX: function () { return S.touch.x - S.touch.startX; },
+      touchDeltaY: function () { return S.touch.y - S.touch.startY; },
+      touchHeldMs: function () {
+        return S.touch.down ? Math.floor(performance.now() - S.touch.startT) : 0;
+      },
+      heldTime: function () {
+        return S.touch.down ? Math.floor(performance.now() - S.touch.startT) : 0;
+      },
+      longPress: function (a) {
+        var ms = Math.max(0, numOf(a[0]));
+        if (!S.touch.down) return false;
+        if (performance.now() - S.touch.startT < ms) return false;
+        if (S.touch.longFired[ms]) return false;
+        S.touch.longFired[ms] = true;
+        return true;
+      },
+      setSwipeGate: function (a) {
+        S.swipeGate = Math.max(4, Math.min(200, Math.trunc(numOf(a[0])) || 24));
+      },
+      getSwipeGate: function () { return S.swipeGate; },
+      setBrightness: function (a) {
+        S.brightness = Math.max(1, Math.min(100, Math.trunc(numOf(a[0]))));
+        syncBrightnessUI();
+      },
+      getBrightness: function () { return Math.round(S.brightness); },
+      displayBlank: function () { S.blanked = true; },
+      displayWake: function () { S.blanked = false; S.lastActivity = performance.now(); },
+      displayBlanked: function () { return S.blanked; },
+      setSleepTimeout: function (a) {
+        S.sleepTimeoutMs = Math.max(0, numOf(a[0]));
+        S.lastActivity = performance.now();
+      },
+      getSleepTimeout: function () { return S.sleepTimeoutMs; },
+      btBegin: function (a) { if (a.length && a[0] !== undefined) S.bt.deviceName = String(a[0]); },
+      btStartPairing: function () {
+        S.bt.pairing = true;
+        S.bt.pairingEnd = performance.now() + 30000;
+      },
+      btStopPairing: function () { S.bt.pairing = false; },
+      btPairing: function () { return S.bt.pairing; },
+      btIsPairing: function () { return S.bt.pairing; },
+      btPairingRemaining: function () {
+        return S.bt.pairing ? Math.max(0, Math.ceil((S.bt.pairingEnd - performance.now()) / 1000)) : 0;
+      },
+      btConnected: function () { return S.bt.connected; },
+      btPairedName: function () { return S.bt.connected ? S.bt.name : ""; },
+      btDisconnect: function () { S.bt.connected = false; S.bt.name = ""; },
+      mediaPlay: function () { S.media.playing = true; },
+      mediaPause: function () { S.media.playing = false; },
+      mediaToggle: function () { S.media.playing = !S.media.playing; },
+      mediaStop: function () { S.media.playing = false; S.media.pos = 0; },
+      mediaNext: function () { mediaNextTrack(); },
+      mediaPrev: function () { mediaPrevTrack(); },
+      mediaRestart: function () { S.media.pos = 0; },
+      mediaSeek: function (a) {
+        S.media.pos = Math.max(0, Math.min(mediaTrack().dur, numOf(a[0])));
+      },
+      mediaIsPlaying: function () { return S.media.playing; },
+      mediaTitle: function () { return mediaTrack().title; },
+      mediaArtist: function () { return mediaTrack().artist; },
+      mediaAlbum: function () { return mediaTrack().album; },
+      mediaPosition: function () { return Math.floor(S.media.pos); },
+      mediaDuration: function () { return mediaTrack().dur; },
+      mediaTrackIndex: function () { return S.media.idx; },
+      mediaTrackCount: function () { return S.media.tracks.length; },
       buttonB1: function () { return S.btn.b1; },
       buttonB2: function () { return S.btn.b2; },
       batteryPercent: function () { return Math.round(S.battery); },
@@ -1876,6 +2027,371 @@
           "  delay(20);",
           "}"
         ].join("\n")
+      },
+      music: {
+        name: "Music Player",
+        code: [
+          "// Music Player — now-playing app on the sim media/BT HAL.",
+          "// Main page: swipe left = next track; swipe right = previous",
+          "// track, or restart this track if more than 3 s into it.",
+          "// Hold the screen (Time to pause) = play/pause. B1 opens the",
+          "// settings menu, which slides up from below: swipe up/down to",
+          "// move, left/right to change a value, swipe down at the top",
+          "// item or B1 to leave. Playback, Bluetooth, brightness and",
+          "// sleep are the sim HAL — simulated, not real radio/audio.",
+          "",
+          "int state = 0; // 0 main, 1 menu, 2 swipe-gate page",
+          "bool flipped = false;",
+          "int brightness = 100;",
+          "int sleepIdx = 0;",
+          "int sleepVals[7] = { 0, 5000, 30000, 60000, 300000, 1800000, 3600000 };",
+          "int pauseIdx = 1;",
+          "int pauseVals[6] = { 200, 500, 1000, 1500, 2000, 3000 };",
+          "int gatePx = 24;",
+          "int menuSel = 0;",
+          "unsigned long menuAnimStart = 0;",
+          "bool lastB1 = false;",
+          "bool mainHoldFired = false;",
+          "bool menuHoldFired = false;",
+          "bool needMainFull = true;",
+          "bool menuDirty = true;",
+          "bool gateDirty = true;",
+          "String lastTitle = \"\";",
+          "bool lastPlaying = false;",
+          "int lastPosSec = -1;",
+          "int lastBtState = -1;",
+          "int lastPairSec = -1;",
+          "",
+          "int pauseMs() { return pauseVals[pauseIdx]; }",
+          "",
+          "String sleepLabel(int i) {",
+          "  if (i == 0) return \"Off\";",
+          "  if (i == 1) return \"5 sec\";",
+          "  if (i == 2) return \"30 sec\";",
+          "  if (i == 3) return \"1 min\";",
+          "  if (i == 4) return \"5 min\";",
+          "  if (i == 5) return \"30 min\";",
+          "  return \"1 hr\";",
+          "}",
+          "",
+          "String pauseLabel(int i) {",
+          "  if (i == 0) return \"200 ms\";",
+          "  if (i == 1) return \"500 ms\";",
+          "  if (i == 2) return \"1 sec\";",
+          "  if (i == 3) return \"1.5 sec\";",
+          "  if (i == 4) return \"2 sec\";",
+          "  return \"3 sec\";",
+          "}",
+          "",
+          "String fmtTime(int sec) {",
+          "  int m = sec / 60;",
+          "  int s = sec % 60;",
+          "  if (s < 10) return m + \":0\" + s;",
+          "  return m + \":\" + s;",
+          "}",
+          "",
+          "int btStateCode() {",
+          "  if (btConnected()) return 2;",
+          "  if (btPairing()) return 1;",
+          "  return 0;",
+          "}",
+          "",
+          "void drawHeader() {",
+          "  display.fillRect(0, 0, 320, 22, BLACK);",
+          "  display.setTextSize(1);",
+          "  display.setTextColor(GREEN);",
+          "  display.setCursor(8, 7);",
+          "  display.print(\"MUSIC PLAYER\");",
+          "  display.setTextColor(LIGHTGREY);",
+          "  display.setCursor(226, 7);",
+          "  if (btConnected()) display.print(\"BT:PHONE\");",
+          "  else if (btPairing()) display.print(\"BT:PAIR\");",
+          "  else display.print(\"BT:--\");",
+          "}",
+          "",
+          "void drawInfo() {",
+          "  display.fillRect(0, 30, 320, 74, BLACK);",
+          "  display.setTextColor(WHITE);",
+          "  display.setTextSize(2);",
+          "  display.setCursor(10, 34);",
+          "  display.print(mediaTitle());",
+          "  display.setTextSize(1);",
+          "  display.setTextColor(LIGHTGREY);",
+          "  display.setCursor(10, 62);",
+          "  display.print(mediaArtist());",
+          "  display.setCursor(10, 76);",
+          "  display.print(\"Album: \");",
+          "  display.print(mediaAlbum());",
+          "  if (mediaIsPlaying()) display.fillCircle(14, 94, 5, GREEN);",
+          "  else display.drawCircle(14, 94, 5, YELLOW);",
+          "  display.setTextColor(WHITE);",
+          "  display.setCursor(26, 90);",
+          "  if (mediaIsPlaying()) display.print(\"PLAYING\");",
+          "  else display.print(\"PAUSED\");",
+          "  display.setCursor(238, 90);",
+          "  display.print(\"Track \");",
+          "  display.print(mediaTrackIndex() + 1);",
+          "  display.print(\"/\");",
+          "  display.print(mediaTrackCount());",
+          "}",
+          "",
+          "void drawProgress() {",
+          "  display.fillRect(0, 108, 320, 34, BLACK);",
+          "  int dur = mediaDuration();",
+          "  if (dur <= 0) dur = 1;",
+          "  int w = (mediaPosition() * 296) / dur;",
+          "  display.drawRect(10, 112, 300, 10, WHITE);",
+          "  if (w > 0) display.fillRect(12, 114, w, 6, GREEN);",
+          "  display.setTextSize(1);",
+          "  display.setTextColor(LIGHTGREY);",
+          "  display.setCursor(10, 128);",
+          "  display.print(fmtTime(mediaPosition()));",
+          "  display.setCursor(278, 128);",
+          "  display.print(fmtTime(mediaDuration()));",
+          "}",
+          "",
+          "void drawHints() {",
+          "  display.fillRect(0, 146, 320, 26, BLACK);",
+          "  display.setTextSize(1);",
+          "  display.setTextColor(DARKGREY);",
+          "  display.setCursor(10, 148);",
+          "  display.print(\"Swipe L/R: track   Hold: play/pause\");",
+          "  display.setCursor(10, 160);",
+          "  display.print(\"B1: settings menu\");",
+          "}",
+          "",
+          "void drawMainFull() {",
+          "  display.fillScreen(BLACK);",
+          "  drawHeader();",
+          "  drawInfo();",
+          "  drawProgress();",
+          "  drawHints();",
+          "  lastTitle = mediaTitle();",
+          "  lastPlaying = mediaIsPlaying();",
+          "  lastPosSec = mediaPosition();",
+          "  lastBtState = btStateCode();",
+          "}",
+          "",
+          "String menuLabel(int i) {",
+          "  if (i == 0) return \"BT Connect\";",
+          "  if (i == 1) return \"Brightness\";",
+          "  if (i == 2) return \"Time till sleep\";",
+          "  if (i == 3) return \"Swipe gate\";",
+          "  if (i == 4) return \"Time to pause\";",
+          "  return \"Flip display\";",
+          "}",
+          "",
+          "String menuValue(int i) {",
+          "  if (i == 0) {",
+          "    if (btConnected()) return btPairedName();",
+          "    if (btPairing()) return \"Pairing \" + btPairingRemaining() + \"s\";",
+          "    return \"Hold to pair\";",
+          "  }",
+          "  if (i == 1) return \"\" + brightness;",
+          "  if (i == 2) return sleepLabel(sleepIdx);",
+          "  if (i == 3) return gatePx + \" px >\";",
+          "  if (i == 4) return pauseLabel(pauseIdx);",
+          "  if (flipped) return \"Flipped 180\";",
+          "  return \"Hold to flip\";",
+          "}",
+          "",
+          "void drawMenu() {",
+          "  int W = display.width();",
+          "  int H = display.height();",
+          "  float p = (millis() - menuAnimStart) / 280.0;",
+          "  if (p > 1.0) p = 1.0;",
+          "  float e = 1.0 - (1.0 - p) * (1.0 - p);",
+          "  int off = (int)((1.0 - e) * H);",
+          "  int panel = color565(22, 24, 28);",
+          "  display.fillScreen(BLACK);",
+          "  display.fillRect(0, off, W, H - off, panel);",
+          "  display.setTextSize(2);",
+          "  display.setTextColor(WHITE);",
+          "  display.setCursor(10, off + 6);",
+          "  display.print(\"SETTINGS\");",
+          "  display.setTextSize(1);",
+          "  display.setTextColor(LIGHTGREY);",
+          "  display.setCursor(10, off + 32);",
+          "  display.print(\"Swipe up/down: select  L/R: change  B1: close\");",
+          "  for (int i = 0; i < 6; i++) {",
+          "    int y = off + 50 + i * 18;",
+          "    if (y > H - 12) break;",
+          "    if (i == menuSel) {",
+          "      display.fillRect(6, y - 2, W - 12, 16, GREEN);",
+          "      display.setTextColor(BLACK);",
+          "    } else {",
+          "      display.setTextColor(WHITE);",
+          "    }",
+          "    display.setCursor(12, y + 2);",
+          "    display.print(menuLabel(i));",
+          "    display.setCursor(196, y + 2);",
+          "    display.print(menuValue(i));",
+          "    if (i == 1) {",
+          "      display.drawRect(268, y + 2, 42, 8, WHITE);",
+          "      int bw = (brightness * 38) / 100;",
+          "      if (bw > 0) display.fillRect(270, y + 4, bw, 4, YELLOW);",
+          "    }",
+          "  }",
+          "  if (touched() && (menuSel == 0 || menuSel == 5)) {",
+          "    int need = (menuSel == 0) ? 900 : 1300;",
+          "    int hw = (touchHeldMs() * (W - 12)) / need;",
+          "    if (hw > W - 12) hw = W - 12;",
+          "    if (hw > 0) display.fillRect(6, H - 5, hw, 3, YELLOW);",
+          "  }",
+          "}",
+          "",
+          "void drawGate() {",
+          "  display.fillScreen(BLACK);",
+          "  display.setTextSize(2);",
+          "  display.setTextColor(WHITE);",
+          "  display.setCursor(10, 8);",
+          "  display.print(\"SWIPE GATE\");",
+          "  display.setTextColor(GREEN);",
+          "  display.setCursor(238, 8);",
+          "  display.print(gatePx);",
+          "  display.print(\"px\");",
+          "  int cx = 160;",
+          "  int x1 = cx - gatePx / 2;",
+          "  int x2 = cx + gatePx / 2;",
+          "  display.drawLine(cx, 44, cx, 104, DARKGREY);",
+          "  display.fillRect(x1 - 3, 44, 6, 60, GREEN);",
+          "  display.fillRect(x2 - 3, 44, 6, 60, GREEN);",
+          "  display.drawLine(x1, 110, x2, 110, WHITE);",
+          "  display.setTextSize(1);",
+          "  display.setTextColor(LIGHTGREY);",
+          "  display.setCursor(10, 120);",
+          "  display.print(\"Adjust the distance it takes to skip songs.\");",
+          "  display.setCursor(10, 132);",
+          "  display.print(\"Your finger must cross this gap for a\");",
+          "  display.setCursor(10, 144);",
+          "  display.print(\"swipe to register as a control.\");",
+          "  display.setTextColor(WHITE);",
+          "  display.setCursor(10, 158);",
+          "  display.print(\"Swipe L/R: adjust   Swipe down/B1: back\");",
+          "}",
+          "",
+          "void applyMenu(int dir) {",
+          "  int step = (dir == 2) ? 1 : -1;",
+          "  if (menuSel == 0) {",
+          "    return; // BT pairs by holding the screen, not by value swipes",
+          "  }",
+          "  if (menuSel == 1) {",
+          "    brightness = brightness + step * 5;",
+          "    if (brightness < 1) brightness = 1;",
+          "    if (brightness > 100) brightness = 100;",
+          "    setBrightness(brightness);",
+          "  } else if (menuSel == 2) {",
+          "    sleepIdx = sleepIdx + step;",
+          "    if (sleepIdx < 0) sleepIdx = 6;",
+          "    if (sleepIdx > 6) sleepIdx = 0;",
+          "    setSleepTimeout(sleepVals[sleepIdx]);",
+          "  } else if (menuSel == 3) {",
+          "    gatePx = gatePx + step * 4;",
+          "    if (gatePx < 8) gatePx = 8;",
+          "    if (gatePx > 80) gatePx = 80;",
+          "    setSwipeGate(gatePx);",
+          "    state = 2;",
+          "    gateDirty = true;",
+          "    return;",
+          "  } else if (menuSel == 4) {",
+          "    pauseIdx = pauseIdx + step;",
+          "    if (pauseIdx < 0) pauseIdx = 5;",
+          "    if (pauseIdx > 5) pauseIdx = 0;",
+          "  }",
+          "  menuDirty = true;",
+          "}",
+          "",
+          "void setup() {",
+          "  Serial.begin(115200);",
+          "  display.begin();",
+          "  display.setRotation(1);",
+          "  btBegin(\"XIAO147\");",
+          "  brightness = getBrightness();",
+          "  setSwipeGate(gatePx);",
+          "  setSleepTimeout(0);",
+          "  mediaPlay();",
+          "  needMainFull = true;",
+          "  Serial.println(\"Music Player ready\");",
+          "}",
+          "",
+          "void loop() {",
+          "  bool b1 = buttonB1();",
+          "  if (b1 && !lastB1) {",
+          "    if (state == 0) { state = 1; menuAnimStart = millis(); menuDirty = true; }",
+          "    else if (state == 2) { state = 1; menuDirty = true; }",
+          "    else { state = 0; needMainFull = true; }",
+          "  }",
+          "  lastB1 = b1;",
+          "",
+          "  if (state == 0) {",
+          "    if (swiped()) {",
+          "      int d = swipeDir();",
+          "      if (d == 1) { mediaNext(); Serial.println(\"next track\"); }",
+          "      else if (d == 2) {",
+          "        if (mediaPosition() > 3) { mediaRestart(); Serial.println(\"restart track\"); }",
+          "        else { mediaPrev(); Serial.println(\"previous track\"); }",
+          "      }",
+          "    }",
+          "    if (touched()) {",
+          "      if (!mainHoldFired && touchHeldMs() >= pauseMs() && abs(touchDeltaX()) < gatePx && abs(touchDeltaY()) < gatePx) {",
+          "        mainHoldFired = true;",
+          "        if (mediaIsPlaying()) { mediaPause(); Serial.println(\"pause\"); }",
+          "        else { mediaPlay(); Serial.println(\"play\"); }",
+          "      }",
+          "    } else mainHoldFired = false;",
+          "    if (needMainFull) { drawMainFull(); needMainFull = false; }",
+          "    else {",
+          "      String t = mediaTitle();",
+          "      bool pl = mediaIsPlaying();",
+          "      int bs = btStateCode();",
+          "      if (t != lastTitle || pl != lastPlaying || bs != lastBtState) {",
+          "        drawHeader(); drawInfo();",
+          "        lastTitle = t; lastPlaying = pl; lastBtState = bs;",
+          "      }",
+          "      int ps = mediaPosition();",
+          "      if (ps != lastPosSec) { drawProgress(); lastPosSec = ps; }",
+          "    }",
+          "  } else if (state == 1) {",
+          "    if (swiped()) {",
+          "      int d = swipeDir();",
+          "      if (d == 3) { menuSel = menuSel + 1; if (menuSel > 5) menuSel = 0; menuDirty = true; }",
+          "      else if (d == 4) {",
+          "        if (menuSel == 0) { state = 0; needMainFull = true; }",
+          "        else { menuSel = menuSel - 1; menuDirty = true; }",
+          "      }",
+          "      else if (d == 1 || d == 2) applyMenu(d);",
+          "    }",
+          "    if (touched()) {",
+          "      int held = touchHeldMs();",
+          "      if (menuSel == 0 && held >= 900 && !menuHoldFired) {",
+          "        btStartPairing(); menuHoldFired = true; menuDirty = true;",
+          "        Serial.println(\"BT pairing started (30 s)\");",
+          "      }",
+          "      if (menuSel == 5 && held >= 1300 && !menuHoldFired) {",
+          "        flipped = !flipped;",
+          "        if (flipped) display.setRotation(3); else display.setRotation(1);",
+          "        menuHoldFired = true; menuDirty = true; needMainFull = true;",
+          "        Serial.println(\"display flipped\");",
+          "      }",
+          "    } else menuHoldFired = false;",
+          "    int bs2 = btStateCode();",
+          "    if (bs2 != lastBtState) { lastBtState = bs2; menuDirty = true; }",
+          "    if (btPairing() && btPairingRemaining() != lastPairSec) { lastPairSec = btPairingRemaining(); menuDirty = true; }",
+          "    bool anim = (millis() - menuAnimStart) < 300;",
+          "    bool holding = touched() && (menuSel == 0 || menuSel == 5);",
+          "    if (menuDirty || anim || holding) { drawMenu(); menuDirty = false; }",
+          "  } else {",
+          "    if (swiped()) {",
+          "      int d = swipeDir();",
+          "      if (d == 1) { gatePx = gatePx - 4; if (gatePx < 8) gatePx = 8; setSwipeGate(gatePx); gateDirty = true; }",
+          "      else if (d == 2) { gatePx = gatePx + 4; if (gatePx > 80) gatePx = 80; setSwipeGate(gatePx); gateDirty = true; }",
+          "      else if (d == 4) { state = 1; menuDirty = true; }",
+          "    }",
+          "    if (gateDirty) { drawGate(); gateDirty = false; }",
+          "  }",
+          "  delay(20);",
+          "}"
+        ].join("\n")
       }
     };
 
@@ -2044,6 +2560,7 @@
       var c = screenCtx, W = screenCanvas.width, H = screenCanvas.height;
       c.fillStyle = "#000"; c.fillRect(0, 0, W, H);
       if (!S.powered) return;
+      if (S.blanked) return; // sleep timeout / displayBlank(): panel stays black until input wakes it
       if (overlayOn) computeDiff();
       c.save();
       applyViewTransform(c, W, H);
@@ -2068,6 +2585,7 @@
       var dt = lastTs ? Math.min(100, ts - lastTs) : 16;
       lastTs = ts;
       updateBatteryModel(dt);
+      updateSimSystems(dt);
       dispatchReplay();
       if (S.powered && S.prog && !S.crashed) {
         S.now += dt;
@@ -2189,6 +2707,7 @@
     });
 
     function setHwButton(key, down) {
+      if (down) noteActivity();
       S.btn[key] = down;
       var el = document.getElementById(key === "b1" ? "btnB1" : "btnB2");
       if (el) el.classList.toggle("pressed", down);
@@ -2210,8 +2729,8 @@
       if (a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT" || a.tagName === "SELECT")) return;
       if (e.repeat) return;
       var k = e.key.toLowerCase();
-      if (k === "z") { S.btn.b1 = true; document.getElementById("btnB1").classList.add("pressed"); }
-      if (k === "x") { S.btn.b2 = true; document.getElementById("btnB2").classList.add("pressed"); }
+      if (k === "z") { noteActivity(); S.btn.b1 = true; document.getElementById("btnB1").classList.add("pressed"); }
+      if (k === "x") { noteActivity(); S.btn.b2 = true; document.getElementById("btnB2").classList.add("pressed"); }
     });
     document.addEventListener("keyup", function (e) {
       var k = e.key.toLowerCase();
@@ -2263,11 +2782,14 @@
       return { x: vx, y: vy };
     }
     function touchDownAt(x, y) {
+      noteActivity();
       S.touch.down = true;
       S.touch.x = x; S.touch.y = y;
       S.touch.startX = x; S.touch.startY = y;
       S.touch.startT = performance.now();
       S.touch.lastX = x; S.touch.lastY = y;
+      S.touch.longFired = {};
+      S.touch.tappedPending = false;
     }
     function touchMoveTo(x, y) {
       S.touch.x = x; S.touch.y = y;
@@ -2276,12 +2798,16 @@
     function touchUp() {
       if (!S.touch.down) return;
       S.touch.down = false;
+      noteActivity();
+      S.touch.releasedPending = true;
       var dx = S.touch.x - S.touch.startX, dy = S.touch.y - S.touch.startY;
       var adx = Math.abs(dx), ady = Math.abs(dy);
       var dur = performance.now() - S.touch.startT;
-      if (Math.max(adx, ady) > 24 && dur < 800) {
+      if (Math.max(adx, ady) > S.swipeGate && dur < 800) {
         S.touch.swipePending = true;
         S.touch.swipeDirVal = adx > ady ? (dx > 0 ? 2 : 1) : (dy > 0 ? 4 : 3);
+      } else if (dur < 350) {
+        S.touch.tappedPending = true; // short press that never became a swipe
       }
     }
     screenCanvas.addEventListener("pointerdown", function (e) {
@@ -2416,6 +2942,52 @@
       renderSdList();
     });
     renderSdList();
+
+    // ----- virtual phone (Bluetooth sim) + playlist (media sim) -----
+    var btStatusEl = document.getElementById("btStatus");
+    var mediaStatusEl = document.getElementById("mediaStatus");
+    function fmtClock(sec) {
+      sec = Math.max(0, Math.floor(sec));
+      var m = Math.floor(sec / 60), s = sec % 60;
+      return m + ":" + (s < 10 ? "0" : "") + s;
+    }
+    function refreshSimPanels() {
+      if (btStatusEl) {
+        if (S.bt.connected) btStatusEl.textContent = "Phone: connected — " + S.bt.name + " (to " + S.bt.deviceName + ").";
+        else if (S.bt.pairing) btStatusEl.textContent = "Phone: " + S.bt.deviceName + " is advertising — pairing window open for " +
+          Math.max(0, Math.ceil((S.bt.pairingEnd - performance.now()) / 1000)) + " s. Press Pair phone to pair.";
+        else btStatusEl.textContent = "Phone: not paired. A sketch starts pairing with btStartPairing(); this phone can pair only during the 30-second advertising window.";
+      }
+      if (mediaStatusEl) {
+        var t = mediaTrack();
+        mediaStatusEl.textContent = "Track " + (S.media.idx + 1) + "/" + S.media.tracks.length + ": " + t.title + " — " + t.artist +
+          " · " + t.album + " · " + fmtClock(S.media.pos) + " / " + fmtClock(t.dur) + (S.media.playing ? " · playing" : " · paused");
+      }
+      var dOut = document.getElementById("dispOut");
+      if (dOut) dOut.textContent = S.blanked ? "blanked (touch or press a button to wake)" : "awake";
+      var sOut = document.getElementById("sleepOut");
+      if (sOut) sOut.textContent = S.sleepTimeoutMs > 0 ? (S.sleepTimeoutMs >= 1000 ? (S.sleepTimeoutMs / 1000) + " s" : S.sleepTimeoutMs + " ms") : "off";
+      var bOut = document.getElementById("btOut");
+      if (bOut) bOut.textContent = S.bt.connected ? ("connected to " + S.bt.name) : (S.bt.pairing ? "pairing…" : "idle");
+      var mOut = document.getElementById("mediaOut");
+      if (mOut) { var t2 = mediaTrack(); mOut.textContent = t2.title + " — " + t2.artist + (S.media.playing ? " (playing)" : " (paused)"); }
+    }
+    document.getElementById("btPairBtn").addEventListener("click", function () {
+      if (!S.bt.pairing) { refreshSimPanels(); return; } // window closed: nothing to pair with
+      S.bt.connected = true;
+      S.bt.name = "Virtual Phone";
+      S.bt.pairing = false;
+      refreshSimPanels();
+    });
+    document.getElementById("btDiscBtn").addEventListener("click", function () {
+      S.bt.connected = false; S.bt.name = ""; S.bt.pairing = false;
+      refreshSimPanels();
+    });
+    document.getElementById("medPlayBtn").addEventListener("click", function () { S.media.playing = !S.media.playing; refreshSimPanels(); });
+    document.getElementById("medNextBtn").addEventListener("click", function () { mediaNextTrack(); refreshSimPanels(); });
+    document.getElementById("medPrevBtn").addEventListener("click", function () { mediaPrevTrack(); refreshSimPanels(); });
+    document.getElementById("medStopBtn").addEventListener("click", function () { S.media.playing = false; S.media.pos = 0; refreshSimPanels(); });
+    refreshSimPanels();
     // ----- writable SD form -----
     document.getElementById("sdAddBtn").addEventListener("click", function () {
       var name = document.getElementById("sdName").value.trim();
@@ -2683,6 +3255,7 @@
 
     var touchOut = document.getElementById("touchOut");
     function updateReadouts() {
+      refreshSimPanels();
       voltOut.textContent = batteryVoltsCalc().toFixed(2) + " V";
       if (S.touch.lastX < 0) { touchOut.textContent = "—"; return; }
       var state = S.touch.down ? "holding" : "released";

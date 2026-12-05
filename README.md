@@ -24,27 +24,58 @@ The whole simulator is that one file.
   a writable virtual SD card, and input recording & replay.
 - Sketch files: Download .ino, Open .ino, and a named sketch library
   (library saves last for the browser session only).
-- Four editable examples: Hello XIAO, Touch Paint, Dashboard, Hold & Buttons.
+- Five editable examples: Hello XIAO, Touch Paint, Dashboard, Hold & Buttons,
+  and Music Player.
+
+## Music Player example and the extended HAL
+
+The Music Player example is a complete simulated media-player app: a
+now-playing screen (song, album, artist, progress), swipe left for next track,
+swipe right for previous track (or restart if more than 3 seconds in), a long
+hold to play/pause, and a settings menu on B1 that slides up from below with
+BT connect, brightness, time till sleep, swipe gate, time to pause, and a
+hold-to-flip option — every setting takes real effect in the sim.
+
+It runs on HAL extensions added for it, all documented in the page's HAL
+Reference panel:
+
+- Touch events: tap / release, touch start and delta, held time, a long-press
+  call with a sketch-chosen threshold, and a configurable swipe gate
+  (`setSwipeGate`, default 24px / 800ms — unchanged for existing sketches).
+- Brightness and power: `setBrightness(1–100)`, display blank / wake, and a
+  sleep timeout enforced by the host (the panel blanks after inactivity and
+  wakes on touch or button).
+- Simulated Bluetooth: pairing calls plus a virtual phone in the Controls
+  panel that can pair only during the 30-second advertising window.
+- Simulated media: a host playlist with play / pause / next / previous /
+  restart / seek, track title / artist / album, and a position that advances
+  while playing. No real audio is decoded and no real Bluetooth radio exists —
+  both are labelled simulated in the UI and the HAL Reference.
 
 ## The sim build is not the Arduino build
 
 The in-browser compiler interprets a documented Arduino-like subset against a
-sim HAL (display drawing, Serial, touch, buttons, battery, IMU, SD listing/reads).
+sim HAL (display drawing, Serial, touch, buttons, battery, IMU, SD listing/reads,
+plus the simulated Bluetooth and media layers above).
 It is the fastest way to develop UI, navigation, state machines and file handling,
 but a sketch building here does **not** prove it builds with the Arduino IDE /
-Espressif core for the real board, and it does not model WiFi, BLE, PDM mic,
-I2S audio, SD writes from the sketch, real SPI timing, or power consumption.
-Verify those on hardware. The page's HAL Reference panel lists exactly what is
-supported.
+Espressif core for the real board, and it does not model WiFi, real BLE,
+PDM mic, I2S audio, SD writes from the sketch, real SPI timing, or power
+consumption. Verify those on hardware. The page's HAL Reference panel lists
+exactly what is supported.
 
 ## Test status
 
-Verified with an automated harness driving the page's real script (boot, all
-four examples, zoom, orb/slider sync, SD add/delete, portrait mode, recording
-and replay, battery drain to power-off, failed-build behaviour) plus a live
-browser check of the running sketch. Not verified live: the file-picker paths
-(Open .ino, SD upload) and portrait-mode pointer mapping. This is a simulator —
-there is no hardware test status to report.
+Verified with an automated harness driving the page's real script: 59/59
+checks passed — all five examples build and run, the original four are
+unchanged in behaviour, and the Music Player checks cover track swipes,
+the 3-second restart rule, hold-to-pause at the configured threshold, the
+slide-up menu, brightness / sleep-blank / swipe-gate / flip settings taking
+effect, and Bluetooth pairing-window expiry with virtual-phone pairing.
+Not verified live: the file-picker paths (Open .ino, SD upload),
+portrait-mode pointer mapping, and the slide-up animation's smoothness
+(verified by code, not by the harness). This is a simulator — there is no
+hardware test status to report.
 
 ## Flashing real hardware
 
