@@ -32,9 +32,11 @@ The whole simulator is that one file.
 The Music Player example is a complete simulated media-player app: a
 now-playing screen (song, album, artist, progress), swipe left for next track,
 swipe right for previous track (or restart if more than 3 seconds in), a long
-hold to play/pause, and a settings menu on B1 that slides up from below with
-BT connect, brightness, time till sleep, swipe gate, time to pause, and a
-hold-to-flip option — every setting takes real effect in the sim.
+hold to play/pause, and settings on B1 that slide up from below. Each setting
+— BT connect, brightness, time till sleep, swipe gate, time to pause, and
+hold-to-flip — has its own page; swipe up/down moves between pages, and every
+transition is animated, including song changes, where the new track's info
+slides in from the side. Every setting takes real effect in the sim.
 
 It runs on HAL extensions added for it, all documented in the page's HAL
 Reference panel:
@@ -66,16 +68,18 @@ exactly what is supported.
 
 ## Test status
 
-Verified with an automated harness driving the page's real script: 59/59
-checks passed — all five examples build and run, the original four are
-unchanged in behaviour, and the Music Player checks cover track swipes,
-the 3-second restart rule, hold-to-pause at the configured threshold, the
-slide-up menu, brightness / sleep-blank / swipe-gate / flip settings taking
-effect, and Bluetooth pairing-window expiry with virtual-phone pairing.
-Not verified live: the file-picker paths (Open .ino, SD upload),
-portrait-mode pointer mapping, and the slide-up animation's smoothness
-(verified by code, not by the harness). This is a simulator — there is no
-hardware test status to report.
+Verified with automated harnesses driving the page's real script: 25/25
+checks passed — all five examples build and run, and the Music Player checks
+cover the song-change slide animation, all six settings pages opening with
+their own content, brightness / sleep / swipe-gate / time-to-pause values
+changing from their pages, hold-to-flip, settings closing, and hold-to-pause
+on the main page. A separate rotation suite passes 120/120 checks across all
+four panel rotations on both screen orientations (picture, touch mapping,
+and replay agreement) — it caught a real bug where rotation 3 on the
+landscape screen rendered sideways instead of flipped, now fixed.
+Not verified live: the file-picker paths (Open .ino, SD upload) and the
+animations' smoothness (verified by code and offset sampling, not by eye).
+This is a simulator — there is no hardware test status to report.
 
 ## Flashing real hardware
 
