@@ -1,0 +1,2702 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>XIAO147 Dev Simulator</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      * { box-sizing: border-box; }
+      :root {
+        --bg: #0e0f11;
+        --panel: #15171a;
+        --panel2: #0b0c0e;
+        --line: #26292e;
+        --text: #e6e8ea;
+        --muted: #9aa0a6;
+        --faint: #5f666e;
+        --accent: #86c232;
+        --accent-text: #10130a;
+        --err: #ff7b72;
+        --warn: #e3b341;
+        --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      }
+      code { font-family: var(--mono); font-size: 0.92em; }
+
+      /* ---------- toolbar ---------- */
+      .toolbar {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+        padding: 10px 14px; border-bottom: 1px solid var(--line);
+      }
+      .toolbar label { color: var(--muted); }
+      select, button {
+        background: #1d2023; color: var(--text);
+        border: 1px solid #33373c; border-radius: 6px;
+        padding: 6px 12px; font: inherit; cursor: pointer;
+      }
+      select { max-width: 60vw; }
+      button:hover, select:hover { border-color: #484e55; }
+      button:active { background: #26292e; }
+      #buildBtn {
+        background: var(--accent); border-color: var(--accent);
+        color: var(--accent-text); font-weight: 600; padding: 6px 18px;
+      }
+      #buildBtn:active { background: #74ab2a; }
+      #status { color: var(--muted); }
+      #status.ok { color: var(--accent); }
+      #status.bad { color: var(--err); }
+      .toolbar .note { color: var(--faint); font-size: 12.5px; }
+
+      /* ---------- layout ---------- */
+      .layout {
+        display: grid; gap: 12px; padding: 12px;
+        max-width: 1560px; margin: 0 auto;
+        grid-template-columns: minmax(0, 1fr) minmax(340px, 460px);
+        grid-template-areas:
+          "editor device"
+          "editor controls"
+          "editor info"
+          "console console";
+        align-items: start;
+      }
+      .editor-card { grid-area: editor; }
+      .device-card { grid-area: device; }
+      .controls-card { grid-area: controls; }
+      .info-col { grid-area: info; display: flex; flex-direction: column; gap: 12px; }
+      .console-card { grid-area: console; }
+      .card {
+        background: var(--panel); border: 1px solid var(--line);
+        border-radius: 8px; padding: 12px;
+      }
+      .card h2 { font-size: 13px; font-weight: 600; margin: 0 0 10px; color: var(--text); }
+      .card-head {
+        display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px;
+      }
+      .card-head h2 { margin: 0; }
+      .card-head .sub { color: var(--faint); font-size: 12.5px; }
+
+      /* ---------- editor ---------- */
+      .editor-wrap {
+        display: flex; background: var(--panel2);
+        border: 1px solid var(--line); border-radius: 6px; overflow: hidden;
+      }
+      #gutter {
+        flex: 0 0 auto; min-width: 42px; padding: 10px 8px 10px 0;
+        text-align: right; color: var(--faint); background: #101215;
+        font: 13px/1.55 var(--mono); overflow: hidden; user-select: none;
+        white-space: pre;
+      }
+      #code {
+        flex: 1 1 auto; min-width: 0; height: 540px;
+        background: transparent; color: #e8ecdf; border: 0; outline: none; resize: vertical;
+        padding: 10px 12px; font: 13px/1.55 var(--mono);
+        tab-size: 2; white-space: pre; overflow: auto;
+      }
+
+      /* ---------- console ---------- */
+      .console-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+      .console-head .tab {
+        background: transparent; border-color: transparent; color: var(--muted); padding: 4px 10px;
+      }
+      .console-head .tab.active { background: #1d2023; border-color: #33373c; color: var(--text); }
+      .console-head .spacer { flex: 1; }
+      .console-head button { padding: 4px 10px; }
+      .console-card pre {
+        margin: 0; height: 190px; overflow: auto;
+        background: var(--panel2); border: 1px solid var(--line); border-radius: 6px;
+        padding: 10px 12px; font: 12.5px/1.55 var(--mono); white-space: pre-wrap; word-break: break-word;
+      }
+      #buildOut .err { color: var(--err); }
+      #buildOut .ok { color: var(--accent); }
+      #buildOut .dim { color: var(--muted); }
+      #serialOut { color: #cfe3b8; }
+      #serialOut .err { color: var(--err); }
+
+      /* ---------- device ---------- */
+      .device-zone { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+      .device {
+        width: min(102.8mm, 100%);
+        background: #191b1d;
+        border: 1px solid #000; border-radius: 12px;
+        box-shadow: inset 0 0 0 1px #2c2f33;
+        padding: 10px 12px;
+        display: flex; flex-direction: column; gap: 8px;
+      }
+      .dev-top { display: flex; align-items: center; gap: 8px; }
+      .dev-top .spacer { flex: 1; }
+      .dev-btn {
+        min-height: 2rem; padding: 2px 12px; font-size: 12px;
+        background: #24262a; border-color: #3a3e44; border-radius: 20px;
+      }
+      .led {
+        width: 9px; height: 9px; border-radius: 50%;
+        background: #33373c; flex: 0 0 auto;
+      }
+      .led.on { background: var(--accent); box-shadow: 0 0 6px #86c23288; }
+      .dev-silk { color: #787e86; font-size: 9.5px; letter-spacing: 0.04em; }
+      .dev-main { display: flex; gap: 10px; align-items: stretch; }
+      .bezel {
+        flex: 1 1 auto; background: #000; border-radius: 6px;
+        padding: 5px; display: flex; align-items: center; justify-content: center;
+      }
+      #screen {
+        display: block; width: 100%; height: auto; aspect-ratio: 320 / 172;
+        image-rendering: pixelated; background: #000;
+        touch-action: none; cursor: crosshair; border-radius: 2px;
+      }
+      .dev-side {
+        flex: 0 0 auto; display: flex; flex-direction: column;
+        justify-content: center; gap: 12px; align-items: center;
+      }
+      .hw-btn {
+        width: 46px; height: 46px; min-height: 46px; border-radius: 50%;
+        background: #26282c; border: 1px solid #41464d; color: var(--text);
+        font-weight: 600; font-size: 13px; padding: 0;
+        touch-action: none; user-select: none; -webkit-user-select: none;
+      }
+      .hw-btn.pressed { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+      .hw-lab { color: #787e86; font-size: 9.5px; text-align: center; margin-top: 3px; line-height: 1.3; }
+      .dev-caption { color: var(--faint); font-size: 12px; text-align: center; max-width: 460px; }
+
+      /* ---------- controls ---------- */
+      .ctl-row {
+        display: grid; grid-template-columns: 92px 1fr 64px; align-items: center;
+        gap: 10px; padding: 5px 0;
+      }
+      .ctl-row label { color: var(--muted); }
+      .ctl-row output { font-family: var(--mono); font-size: 12.5px; text-align: right; }
+      input[type="range"] { width: 100%; accent-color: var(--accent); padding: 0; }
+      .ctl-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+      .readout {
+        font-family: var(--mono); font-size: 12.5px; color: var(--muted);
+        border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px;
+        display: flex; flex-direction: column; gap: 3px;
+      }
+      .readout b { color: var(--text); font-weight: 500; }
+      .sd-list {
+        margin: 8px 0 0; padding: 0; list-style: none;
+        font-family: var(--mono); font-size: 12px; color: var(--muted);
+        max-height: 132px; overflow: auto;
+      }
+      .sd-list li { display: flex; justify-content: space-between; gap: 10px; padding: 1px 0; align-items: center; flex-wrap: wrap; }
+      .sd-list .sz { color: var(--faint); }
+      .sd-list .sd-actions { display: flex; gap: 4px; }
+      .sd-list .sd-actions button { padding: 2px 8px; min-height: 1.6rem; font-size: 11.5px; }
+      .small-btn { padding: 4px 10px; font-size: 12.5px; }
+      .device-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; width: 100%; }
+      .device-tools label { color: var(--muted); font-size: 12.5px; }
+      .device-tools select { padding: 4px 8px; }
+      .perf-readout { font-family: var(--mono); font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; width: 100%; text-align: center; background: var(--panel2); }
+      .perf-readout b { color: var(--text); font-weight: 500; }
+      .overlay-readout { font-family: var(--mono); font-size: 12px; color: var(--muted); text-align: center; }
+      .toggle-on { background: var(--accent) !important; border-color: var(--accent) !important; color: var(--accent-text) !important; font-weight: 600; }
+      /* tilt orb */
+      .orb-wrap { display: flex; gap: 14px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+      .orb { position: relative; width: 148px; height: 148px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #1d2023 0%, #101215 70%); border: 1px solid #33373c; touch-action: none; cursor: grab; flex: 0 0 auto; }
+      .orb:active { cursor: grabbing; }
+      .orb::before, .orb::after { content: ""; position: absolute; background: #26292e; }
+      .orb::before { left: 50%; top: 6px; bottom: 6px; width: 1px; }
+      .orb::after { top: 50%; left: 6px; right: 6px; height: 1px; }
+      .orb-ring { position: absolute; inset: 24px; border: 1px solid #26292e; border-radius: 50%; pointer-events: none; }
+      .orb-knob { position: absolute; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); border: 2px solid #10130a; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; box-shadow: 0 1px 5px rgba(0,0,0,.5); }
+      .orb-info { font-family: var(--mono); font-size: 12.5px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+      .orb-info b { color: var(--text); font-weight: 500; }
+      .subhead { font-size: 12.5px; font-weight: 600; color: var(--text); margin: 14px 0 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+      .subhead:first-of-type { border-top: 0; padding-top: 0; margin-top: 4px; }
+      .form-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+      .form-row input[type="text"], .form-row input:not([type]) { background: #1d2023; color: var(--text); border: 1px solid #33373c; border-radius: 6px; padding: 6px 10px; font: inherit; flex: 1 1 140px; min-width: 0; }
+      textarea.mini { width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: 12.5px/1.5 var(--mono); resize: vertical; min-height: 64px; }
+      .lib-list { list-style: none; margin: 6px 0 0; padding: 0; font-size: 12.5px; }
+      .lib-list li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+      .lib-list .lib-name { flex: 1; font-family: var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .note-sm { color: var(--faint); font-size: 12px; margin: 4px 0; }
+      .editor-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+      .device.portrait { width: min(58mm, 100%); }
+      .device.portrait .dev-main { flex-direction: column; }
+      .device.portrait .dev-side { flex-direction: row; }
+
+      /* ---------- info panels ---------- */
+      details.card summary { cursor: pointer; font-weight: 600; font-size: 13px; padding: 2px 0; }
+      details.card .body { margin-top: 8px; color: var(--muted); font-size: 13px; }
+      details.card .body p { margin: 6px 0; }
+      details.card h3 { font-size: 12.5px; color: var(--text); margin: 12px 0 4px; }
+      details.card ul { margin: 4px 0; padding-left: 18px; }
+      details.card li { margin: 3px 0; }
+      .fn-list { font-family: var(--mono); font-size: 12px; line-height: 1.7; word-break: break-word; }
+
+      @media (max-width: 920px) {
+        .layout {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas: "device" "controls" "editor" "console" "info";
+        }
+        #code { height: 380px; }
+        .device { width: min(102.8mm, 100%); }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="toolbar">
+      <label for="exampleSel">Example</label>
+      <select id="exampleSel">
+        <option value="hello">Hello XIAO</option>
+        <option value="paint">Touch Paint</option>
+        <option value="dash">Dashboard</option>
+        <option value="hold">Hold &amp; Buttons</option>
+      </select>
+      <button id="buildBtn" type="button">Build &amp; Run</button>
+      <span id="status">—</span>
+      <span class="note">SIM build — runs in this page against the sim HAL, not the Xtensa / Arduino IDE build.</span>
+    </div>
+
+    <main class="layout">
+      <section class="card editor-card">
+        <div class="card-head">
+          <h2>Sketch</h2>
+          <span class="sub" id="sketchName">Hello XIAO</span>
+        </div>
+        <div class="editor-wrap">
+          <div id="gutter" aria-hidden="true">1</div>
+          <textarea id="code" spellcheck="false" aria-label="Sketch code editor"></textarea>
+        </div>
+        <div class="editor-tools">
+          <button id="dlInoBtn" type="button">Download .ino</button>
+          <button id="openInoBtn" type="button">Open .ino</button>
+          <input type="file" id="openInoFile" accept=".ino,.txt,.cpp,.h" hidden />
+        </div>
+        <div class="form-row">
+          <input type="text" id="libName" placeholder="Sketch name for library" aria-label="Sketch library name" />
+          <button id="libSaveBtn" type="button">Save to Library</button>
+        </div>
+        <ul class="lib-list" id="libList"></ul>
+        <p class="note-sm">Library and edits are kept for this session only — a page reload resets them (this page cannot use durable storage).</p>
+      </section>
+
+      <section class="card device-card">
+        <div class="device-zone">
+          <div class="device-tools">
+            <label for="zoomSel">Zoom</label>
+            <select id="zoomSel">
+              <option value="0.5">0.5x</option>
+              <option value="1">1.0x</option>
+              <option value="1.5">1.5x</option>
+              <option value="2" selected>2.0x</option>
+              <option value="2.5">2.5x</option>
+              <option value="3">3.0x</option>
+            </select>
+            <label for="rotSel">Rotation</label>
+            <select id="rotSel">
+              <option value="landscape" selected>Landscape 320×172</option>
+              <option value="portrait">Portrait 172×320</option>
+            </select>
+            <button id="shotBtn" type="button" class="small-btn">Screenshot PNG</button>
+            <button id="perfBtn" type="button" class="small-btn" aria-pressed="false">Perf overlay</button>
+            <button id="overlayBtn" type="button" class="small-btn" aria-pressed="false">Changed pixels</button>
+          </div>
+          <div class="perf-readout" id="perfReadout" hidden>FPS <b>—</b> · loops/s <b>—</b> · loop <b>—</b> ms · draw calls <b>—</b></div>
+          <div class="overlay-readout" id="overlayReadout" hidden>Changed pixels last frame: 0</div>
+          <div class="device" id="device">
+            <div class="dev-top">
+              <button class="dev-btn" id="btnPower" type="button">Power</button>
+              <span class="led on" id="pwrLed" title="Power LED"></span>
+              <span class="spacer"></span>
+              <span class="dev-silk">XIAO ESP32S3 PLUS</span>
+              <span class="spacer"></span>
+              <button class="dev-btn" id="btnReset" type="button">Reset</button>
+            </div>
+            <div class="dev-main">
+              <div class="bezel">
+                <canvas id="screen" width="320" height="172"></canvas>
+              </div>
+              <div class="dev-side">
+                <div>
+                  <button class="hw-btn" id="btnB1" type="button">B1</button>
+                  <div class="hw-lab">Back<br />D19</div>
+                </div>
+                <div>
+                  <button class="hw-btn" id="btnB2" type="button">B2</button>
+                  <div class="hw-lab">Select<br />D15</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="dev-caption" id="devCaption">
+            Board 51.4 × 26.4 mm shown at 2.0× size. JD9853A panel, native 172×320 portrait,
+            rotation 1 = 320×172 landscape, RGB565 with BGR order. Pointer on the screen = touch.
+          </div>
+        </div>
+      </section>
+
+      <section class="card controls-card">
+        <h2>Controls</h2>
+        <div class="ctl-row">
+          <label for="batSlider">Battery</label>
+          <input type="range" id="batSlider" min="0" max="100" step="1" value="87" />
+          <output id="batOut">87%</output>
+        </div>
+        <div class="ctl-row">
+          <label for="tiltX">Tilt X</label>
+          <input type="range" id="tiltX" min="-100" max="100" step="1" value="0" />
+          <output id="tiltXOut">0.00 g</output>
+        </div>
+        <div class="ctl-row">
+          <label for="tiltY">Tilt Y</label>
+          <input type="range" id="tiltY" min="-100" max="100" step="1" value="0" />
+          <output id="tiltYOut">0.00 g</output>
+        </div>
+        <div class="ctl-row">
+          <label for="brightSlider">Brightness</label>
+          <input type="range" id="brightSlider" min="10" max="100" step="1" value="100" />
+          <output id="brightOut">100%</output>
+        </div>
+        <div class="ctl-buttons">
+          <button id="shakeBtn" type="button">Shake</button>
+          <button id="sdBtn" type="button">SD card: Present</button>
+        </div>
+
+        <div class="subhead">Tilt orb — drag to tilt</div>
+        <div class="orb-wrap">
+          <div class="orb" id="tiltOrb" role="application" aria-label="Tilt orb: drag to set IMU tilt">
+            <div class="orb-ring"></div>
+            <div class="orb-knob" id="orbKnob"></div>
+          </div>
+          <div class="orb-info">
+            <span>Tilt X: <b id="orbXOut">0.00 g (0°)</b></span>
+            <span>Tilt Y: <b id="orbYOut">0.00 g (0°)</b></span>
+            <span><button id="levelBtn" type="button" class="small-btn">Level / Centre</button></span>
+          </div>
+        </div>
+
+        <div class="subhead">Battery model</div>
+        <div class="ctl-buttons">
+          <button id="chargeBtn" type="button" aria-pressed="false">Charging: Off</button>
+          <button id="drainBtn" type="button" aria-pressed="false">Drain: Off</button>
+          <label for="drainRate" style="color:var(--muted)">Rate</label>
+          <select id="drainRate">
+            <option value="1">Slow — 1%/min</option>
+            <option value="6" selected>Normal — 6%/min</option>
+            <option value="30">Fast — 30%/min</option>
+          </select>
+        </div>
+        <p class="note-sm">Charging raises charge at the selected rate and overrides drain. At 0% the device powers off; charge it (or drag the slider up) and press Power to restart.</p>
+
+        <div class="subhead">Input recording</div>
+        <div class="ctl-buttons">
+          <button id="recBtn" type="button">Record</button>
+          <button id="replayBtn" type="button">Replay</button>
+          <button id="recClearBtn" type="button">Clear recording</button>
+        </div>
+        <p class="note-sm" id="recStatus">No recording. Record captures screen touch, B1/B2, orb tilts, and battery / brightness changes.</p>
+
+        <div class="subhead">SD card files (writable)</div>
+        <ul class="sd-list" id="sdList"></ul>
+        <div class="form-row">
+          <input type="text" id="sdName" placeholder="/path/file.txt" aria-label="SD file name" />
+        </div>
+        <textarea class="mini" id="sdContent" placeholder="File content (text)" aria-label="SD file content"></textarea>
+        <div class="ctl-buttons">
+          <button id="sdAddBtn" type="button">Add / Save file</button>
+          <button id="sdUploadBtn" type="button">Upload file…</button>
+          <input type="file" id="sdUploadFile" hidden />
+          <button id="sdNewBtn" type="button">New / clear form</button>
+        </div>
+        <p class="note-sm">The sketch sees this set through sdCount() / sdName(i) / sdSize(i) / sdRead(i) / sdReadNamed(name). Binary uploads keep their byte size; text content is stored for text files.</p>
+        <div class="readout">
+          <span>Touch: <b id="touchOut">—</b></span>
+          <span>Battery at ADC D16: <b id="voltOut">—</b> (316K / 160K divider)</span>
+          <span>Keys: <b>Z</b> = B1, <b>X</b> = B2 (when not typing in the editor)</span>
+        </div>
+      </section>
+
+      <div class="info-col">
+        <details class="card" id="halPanel">
+          <summary>HAL Reference</summary>
+          <div class="body">
+            <h3>Board facts used by the sim</h3>
+            <ul>
+              <li>Panel JD9853A, 172×320 native portrait; <code>setRotation(1)</code> = 320×172 landscape (the sim default). Colours are RGB565 values; the panel is wired BGR.</li>
+              <li>Touch: AXS5106L on I2C 0x63, INT = D7. IMU: LSM6DS3, INT = D14. Shared I2C: SDA = D4, SCL = D5.</li>
+              <li>LCD: CS = D2, DC = D3, SCK = D8, MOSI = D10, RST = D17, backlight = D18.</li>
+              <li>SD: CS = D6, shared SPI SCK = D8 / MISO = D9 / MOSI = D10. Battery ADC = D16 via a 316K / 160K divider.</li>
+              <li>Buttons: B1 (Back) = D19, B2 (Select) = D15 — also readable with <code>digitalRead()</code>.</li>
+            </ul>
+            <h3>Core</h3>
+            <div class="fn-list">setup() · loop() · pinMode(pin, mode) · digitalWrite(pin, v) · digitalRead(pin) · delay(ms) · millis() · micros() · Serial.begin(baud) · Serial.print(x) · Serial.println(x)</div>
+            <h3>Display — <code>display</code> (alias <code>tft</code>)</h3>
+            <div class="fn-list">begin() · setRotation(r) · width() · height() · fillScreen(c) · drawPixel(x,y,c) · drawLine(x0,y0,x1,y1,c) · drawRect(x,y,w,h,c) · fillRect(x,y,w,h,c) · drawCircle(x,y,r,c) · fillCircle(x,y,r,c) · drawTriangle(x0,y0,x1,y1,x2,y2,c) · fillTriangle(...) · setCursor(x,y) · getCursorX() · getCursorY() · setTextSize(s) · setTextColor(c) · setTextColor(fg,bg) · setTextWrap(b) · print · println · color565(r,g,b)</div>
+            <div class="fn-list">Colours: BLACK WHITE RED GREEN BLUE YELLOW CYAN MAGENTA ORANGE DARKGREY LIGHTGREY — or any RGB565 hex value like 0x07E0.</div>
+            <h3>Input</h3>
+            <div class="fn-list">touched() · touchX() · touchY() · swiped() · swipeDir() — 0 none, 1 left, 2 right, 3 up, 4 down · buttonB1() · buttonB2()</div>
+            <h3>Board state</h3>
+            <div class="fn-list">batteryPercent() · batteryVolts() · imuAX() · imuAY() · imuAZ() · imuGX() · imuGY() · imuGZ() · sdPresent() · sdCount() · sdName(i) · sdSize(i) · sdRead(i) · sdReadNamed(name)</div>
+            <p><code>sdRead(i)</code> returns the text content of SD file <code>i</code> (empty string for binary uploads or when no card is inserted). <code>sdReadNamed("/path")</code> does the same by file name. The SD set is writable from the Controls panel — add, edit, delete and upload files there and the sketch sees the edited set on its next read. The sketch itself has no SD write calls in the sim.</p>
+            <h3>Device view controls</h3>
+            <ul>
+              <li><b>Zoom</b> (0.5x–3.0x) changes only the on-page size of the board; touch always maps to the true framebuffer.</li>
+              <li><b>Rotation toggle</b>: Landscape sets panel rotation 1 (320×172); Portrait sets rotation 0 (172×320) and restarts the sketch. While Portrait is selected, <code>setRotation()</code> calls are held at rotation 0, so <code>display.width()</code> / <code>height()</code> report 172 / 320.</li>
+              <li><b>Changed pixels</b> highlights pixels that changed in the most recent frame and counts them — use it to check partial redraws.</li>
+              <li><b>Battery model</b>: Charging and Drain move the charge at the selected rate; <code>batteryPercent()</code> / <code>batteryVolts()</code> follow the slider. At 0% the device powers off.</li>
+            </ul>
+            <h3>Language subset</h3>
+            <p>int, long, float, double, bool, char, String variables; fixed-size arrays; your own functions; if / else, for, while, do-while; ternary; compound assignment; <code>#define</code> (object-like). <code>#include</code> lines are accepted and ignored. Pins D0–D19 are constants equal to their D-label number.</p>
+            <h3>Known limits</h3>
+            <ul>
+              <li>This is the SIM build. It runs your sketch logic against the sim HAL in this page — it is <b>not</b> the Xtensa / Arduino IDE build and does not prove the sketch compiles for real hardware.</li>
+              <li>No WiFi, BLE, PDM mic, or I2S audio. The virtual SD card is writable from the Controls panel (add / edit / delete / upload) and readable from sketches via the sd* calls above; sketches cannot write SD files in the sim.</li>
+              <li>Sketch library saves and input recordings live in page state only — a reload clears them. Use Download .ino to keep a sketch as a file.</li>
+              <li><code>delay()</code> advances virtual time and the sim clock runs on the page's animation frames, so timing is approximate — good for logic, not for measuring FPS or DMA speed.</li>
+              <li>A single <code>loop()</code> call has a step budget; a sketch that never returns from <code>loop()</code> is halted and reported, where real hardware would just block.</li>
+            </ul>
+          </div>
+        </details>
+
+        <details class="card">
+          <summary>Flashing real hardware</summary>
+          <div class="body">
+            <p>The sim build never leaves this page. To run a sketch on a real XIAO 1.47″ board:</p>
+            <ul>
+              <li>Build the <code>.bin</code> outside the browser — Arduino IDE or <code>arduino-cli</code> for <code>XIAO_ESP32S3_PLUS</code> (ESP32-S3, 16 MB flash / 8 MB PSRAM, ESP32 core 3.3.11). That official Xtensa toolchain is what proves the sketch really compiles; no in-browser compiler substitutes for it.</li>
+              <li>Flash from Chrome or Edge over Web Serial with Espressif's <code>esptool-js</code>: connect the board by USB, pick the serial port, write the <code>.bin</code>.</li>
+              <li>Or copy the <code>.bin</code> onto the SD card in the launcher's folder layout and let the XIAO147 Launcher install it.</li>
+            </ul>
+            <p>This panel is information only — nothing on this page flashes hardware.</p>
+          </div>
+        </details>
+      </div>
+
+      <section class="card console-card">
+        <div class="console-head">
+          <button class="tab active" type="button" data-tab="build">Build Log</button>
+          <button class="tab" type="button" data-tab="serial">Serial Monitor</button>
+          <span class="spacer"></span>
+          <button id="clearConsole" type="button">Clear</button>
+        </div>
+        <pre id="buildOut"></pre>
+        <pre id="serialOut" hidden></pre>
+      </section>
+    </main>
+
+    <script>
+    "use strict";
+    /* ================================================================
+       XIAO147 Dev Simulator
+       A sketch written in the documented Arduino-like subset is parsed
+       and interpreted in this page against a sim HAL. This is the SIM
+       build only — it never produces an Xtensa binary.
+       ================================================================ */
+
+    // ---------------- Sim state ----------------
+    var S = {
+      powered: true,
+      now: 0,                 // virtual millis
+      crashed: false,
+      battery: 87,            // percent, from slider
+      brightness: 100,        // percent
+      sdPresent: true,
+      pins: {},               // digitalWrite states by D-label number
+      btn: { b1: false, b2: false },
+      touch: {
+        down: false, x: 0, y: 0,
+        startX: 0, startY: 0, startT: 0,
+        lastX: -1, lastY: -1,
+        swipePending: false, swipeDirVal: 0
+      },
+      imu: { ax: 0, ay: 0, gx: 0, gy: 0, gz: 0, shakeUntil: 0 },
+      prog: null,             // loaded program { funcs, genv }
+      zoom: 2,
+      portrait: false,
+      charging: false,
+      drain: false,
+      drainRate: 6,           // % per minute
+      drawCalls: 0,           // draw calls in the current loop() run
+      lastDrawCalls: 0
+    };
+
+    function imuAZ() {
+      var rest = 1 - S.imu.ax * S.imu.ax - S.imu.ay * S.imu.ay;
+      return Math.sqrt(Math.max(0, rest));
+    }
+    function batteryVoltsCalc() { return 3.3 + (S.battery / 100) * 0.9; }
+
+    // ---------------- Virtual SD (writable from the Controls panel) ----------------
+    var SD_FILES = [
+      { name: "/XIAO147-Launcher/Launcher/app.bin", size: 912384, content: null },
+      { name: "/XIAO147-Launcher/Launcher/meta.txt", size: 96, content: "name=Launcher\nversion=1\n" },
+      { name: "/XIAO147-Launcher/Snake/app.bin", size: 96400, content: null },
+      { name: "/XIAO147-Launcher/Snake/meta.txt", size: 84, content: "name=Snake\nversion=1\n" },
+      { name: "/XIAO147-Launcher/Clock/app.bin", size: 151204, content: null },
+      { name: "/XIAO147-Launcher/Clock/meta.txt", size: 88, content: "name=Clock\nversion=1\n" },
+      { name: "/XIAO147-Launcher/Notes/app.bin", size: 203776, content: null },
+      { name: "/XIAO147-Launcher/Notes/meta.txt", size: 91, content: "name=Notes\nversion=1\n" },
+      { name: "/config.txt", size: 24, content: "brightness=80\nvolume=5\n" }
+    ];
+    function sdFileSize(f) {
+      if (f.content !== null && f.content !== undefined) return f.content.length;
+      return f.size || 0;
+    }
+
+    // ---------------- Display (JD9853A framebuffer, RGB565) ----------------
+    var screenCanvas = document.getElementById("screen");
+    var screenCtx = screenCanvas.getContext("2d");
+
+    var Disp = {
+      rot: 1, ts: 1, tc: 0xFFFF, tbg: null, cx: 0, cy: 0, wrap: true,
+      fb: document.createElement("canvas"),
+      fx: null
+    };
+    Disp.fx = Disp.fb.getContext("2d");
+    var prevFbData = null;   // previous frame pixels, for the changed-pixel overlay
+    var changedCount = 0;
+    var overlayOn = false;
+    var overlayCanvas = document.createElement("canvas");
+    function countDraw() { S.drawCalls++; }
+
+    function rotDims() { return (Disp.rot % 2 === 0) ? [172, 320] : [320, 172]; }
+    function dispReset() {
+      Disp.rot = S.portrait ? 0 : 1; Disp.ts = 1; Disp.tc = 0xFFFF; Disp.tbg = null;
+      Disp.cx = 0; Disp.cy = 0; Disp.wrap = true;
+      var d = rotDims(); Disp.fb.width = d[0]; Disp.fb.height = d[1];
+      Disp.fx.fillStyle = "#000"; Disp.fx.fillRect(0, 0, d[0], d[1]);
+      prevFbData = null; // changed-pixel overlay restarts its baseline
+    }
+    function c565(c) {
+      c = c & 0xFFFF;
+      var r = (c >> 11) & 31, g = (c >> 5) & 63, b = c & 31;
+      return "rgb(" + Math.round(r * 255 / 31) + "," + Math.round(g * 255 / 63) + "," + Math.round(b * 255 / 31) + ")";
+    }
+    function fmtVal(v, opt) {
+      // Arduino-style formatting for the print / println calls
+      if (typeof v === "boolean") return v ? "1" : "0";
+      if (typeof v === "number") {
+        if (!isFinite(v)) return "nan";
+        if (Number.isInteger(v)) {
+          if (opt !== undefined && opt !== null && opt !== 10 && (opt === 2 || opt === 8 || opt === 16)) {
+            var s = (v >>> 0).toString(opt);
+            return opt === 16 ? s.toUpperCase() : s;
+          }
+          return String(v);
+        }
+        var dec = (typeof opt === "number") ? opt : 2;
+        return v.toFixed(dec);
+      }
+      if (typeof v === "string") return v;
+      if (Array.isArray(v)) return "[array]";
+      return String(v);
+    }
+    function dispWrite(str) {
+      var fx = Disp.fx, W = Disp.fb.width;
+      var cw = 6 * Disp.ts, ch = 8 * Disp.ts;
+      fx.font = (8 * Disp.ts) + "px ui-monospace, Menlo, Consolas, monospace";
+      fx.textBaseline = "top";
+      for (var i = 0; i < str.length; i++) {
+        var ch2 = str[i];
+        if (ch2 === "\r") continue;
+        if (ch2 === "\n") { Disp.cx = 0; Disp.cy += ch; continue; }
+        if (Disp.wrap && Disp.cx + cw > W) { Disp.cx = 0; Disp.cy += ch; }
+        if (Disp.tbg !== null && Disp.tbg !== undefined) {
+          fx.fillStyle = c565(Disp.tbg); fx.fillRect(Disp.cx, Disp.cy, cw, ch);
+        }
+        fx.fillStyle = c565(Disp.tc);
+        fx.fillText(ch2, Disp.cx, Disp.cy);
+        Disp.cx += cw;
+      }
+    }
+    function dispPrint(args) {
+      if (args.length === 0) return;
+      countDraw();
+      dispWrite(fmtVal(args[0], args.length > 1 ? args[1] : undefined));
+    }
+    function dispPrintln(args) {
+      if (args.length > 0) dispPrint(args);
+      dispWrite("\n");
+    }
+
+    var displayObj = { __host: true };
+    displayObj.begin = function () { };
+    displayObj.setRotation = function (r) {
+      // Portrait device mode holds the panel at rotation 0 (see HAL Reference).
+      if (S.portrait) r = 0;
+      Disp.rot = ((Math.round(r) % 4) + 4) % 4;
+      var d = rotDims();
+      if (Disp.fb.width !== d[0] || Disp.fb.height !== d[1]) {
+        Disp.fb.width = d[0]; Disp.fb.height = d[1];
+        prevFbData = null;
+      }
+    };
+    displayObj.width = function () { return Disp.fb.width; };
+    displayObj.height = function () { return Disp.fb.height; };
+    displayObj.fillScreen = function (c) {
+      countDraw();
+      Disp.fx.fillStyle = c565(c); Disp.fx.fillRect(0, 0, Disp.fb.width, Disp.fb.height);
+    };
+    displayObj.drawPixel = function (x, y, c) {
+      countDraw();
+      Disp.fx.fillStyle = c565(c); Disp.fx.fillRect(x | 0, y | 0, 1, 1);
+    };
+    displayObj.fillRect = function (x, y, w, h, c) {
+      countDraw();
+      Disp.fx.fillStyle = c565(c); Disp.fx.fillRect(x, y, w, h);
+    };
+    displayObj.drawRect = function (x, y, w, h, c) {
+      countDraw();
+      var fx = Disp.fx; fx.fillStyle = c565(c);
+      fx.fillRect(x, y, w, 1); fx.fillRect(x, y + h - 1, w, 1);
+      fx.fillRect(x, y, 1, h); fx.fillRect(x + w - 1, y, 1, h);
+    };
+    displayObj.drawLine = function (x0, y0, x1, y1, c) {
+      countDraw();
+      var fx = Disp.fx;
+      if (x0 === x1) { fx.fillStyle = c565(c); fx.fillRect(x0, Math.min(y0, y1), 1, Math.abs(y1 - y0) + 1); return; }
+      if (y0 === y1) { fx.fillStyle = c565(c); fx.fillRect(Math.min(x0, x1), y0, Math.abs(x1 - x0) + 1, 1); return; }
+      fx.strokeStyle = c565(c); fx.lineWidth = 1;
+      fx.beginPath(); fx.moveTo(x0 + 0.5, y0 + 0.5); fx.lineTo(x1 + 0.5, y1 + 0.5); fx.stroke();
+    };
+    displayObj.drawCircle = function (x, y, r, c) {
+      countDraw();
+      var fx = Disp.fx; fx.strokeStyle = c565(c); fx.lineWidth = 1;
+      fx.beginPath(); fx.arc(x, y, r, 0, Math.PI * 2); fx.stroke();
+    };
+    displayObj.fillCircle = function (x, y, r, c) {
+      countDraw();
+      var fx = Disp.fx; fx.fillStyle = c565(c);
+      fx.beginPath(); fx.arc(x, y, r, 0, Math.PI * 2); fx.fill();
+    };
+    function triPath(x0, y0, x1, y1, x2, y2) {
+      var fx = Disp.fx;
+      fx.beginPath(); fx.moveTo(x0, y0); fx.lineTo(x1, y1); fx.lineTo(x2, y2); fx.closePath();
+      return fx;
+    }
+    displayObj.drawTriangle = function (x0, y0, x1, y1, x2, y2, c) {
+      countDraw();
+      var fx = triPath(x0, y0, x1, y1, x2, y2); fx.strokeStyle = c565(c); fx.lineWidth = 1; fx.stroke();
+    };
+    displayObj.fillTriangle = function (x0, y0, x1, y1, x2, y2, c) {
+      countDraw();
+      var fx = triPath(x0, y0, x1, y1, x2, y2); fx.fillStyle = c565(c); fx.fill();
+    };
+    displayObj.setCursor = function (x, y) { Disp.cx = x; Disp.cy = y; };
+    displayObj.getCursorX = function () { return Disp.cx; };
+    displayObj.getCursorY = function () { return Disp.cy; };
+    displayObj.setTextSize = function (s) { Disp.ts = Math.max(1, Math.round(s) || 1); };
+    displayObj.setTextColor = function (fg, bg) {
+      Disp.tc = fg; Disp.tbg = (bg === undefined) ? null : bg;
+    };
+    displayObj.setTextWrap = function (b) { Disp.wrap = !!b; };
+    displayObj.print = function () { dispPrint(Array.prototype.slice.call(arguments)); };
+    displayObj.println = function () { dispPrintln(Array.prototype.slice.call(arguments)); };
+    displayObj.color565 = function (r, g, b) {
+      return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | ((b & 0xFF) >> 3);
+    };
+
+    // ---------------- Serial ----------------
+    var serialText = "", serialDirty = false;
+    var serialObj = { __host: true };
+    serialObj.begin = function () { };
+    serialObj.print = function () {
+      var a = arguments;
+      if (a.length === 0) return;
+      serialText += fmtVal(a[0], a.length > 1 ? a[1] : undefined);
+      serialDirty = true;
+    };
+    serialObj.println = function () {
+      var a = arguments;
+      if (a.length > 0) serialText += fmtVal(a[0], a.length > 1 ? a[1] : undefined);
+      serialText += "\n";
+      serialDirty = true;
+    };
+    serialObj.available = function () { return 0; };
+    serialObj.read = function () { return -1; };
+
+    // ================================================================
+    // Interpreter for the Arduino-like subset
+    // ================================================================
+    function ParseErr(line, msg) { this.line = line; this.msg = msg; this.isParse = true; }
+    function RuntimeErr(line, msg) { this.line = line; this.msg = msg; this.isRuntime = true; }
+
+    // ---------- Preprocessor: #define (object-like), #include ignored ----------
+    function preprocess(src) {
+      var macros = {};
+      var lines = src.split("\n");
+      for (var i = 0; i < lines.length; i++) {
+        var t = lines[i].replace(/^\s+/, "");
+        if (t.charAt(0) === "#") {
+          var m = t.match(/^#\s*define\s+([A-Za-z_][A-Za-z0-9_]*)(.*)$/);
+          if (m) {
+            var rest = m[2] || "";
+            if (rest.charAt(0) !== "(") macros[m[1]] = rest.replace(/^\s+/, "");
+          }
+          lines[i] = "";
+        }
+      }
+      return { src: lines.join("\n"), macros: macros };
+    }
+
+    // ---------- Tokenizer ----------
+    function tokenize(src) {
+      var toks = [], i = 0, line = 1, n = src.length;
+      function isIdC(c) { return /[A-Za-z_]/.test(c); }
+      function isDig(c) { return /[0-9]/.test(c); }
+      while (i < n) {
+        var c = src[i];
+        if (c === "\n") { line++; i++; continue; }
+        if (c === " " || c === "\t" || c === "\r") { i++; continue; }
+        if (c === "/" && src[i + 1] === "/") { while (i < n && src[i] !== "\n") i++; continue; }
+        if (c === "/" && src[i + 1] === "*") {
+          var sl = line; i += 2;
+          while (i < n && !(src[i] === "*" && src[i + 1] === "/")) { if (src[i] === "\n") line++; i++; }
+          if (i >= n) throw new ParseErr(sl, "unterminated /* comment");
+          i += 2; continue;
+        }
+        if (isIdC(c)) {
+          var j = i; while (j < n && /[A-Za-z0-9_]/.test(src[j])) j++;
+          toks.push({ t: "id", v: src.slice(i, j), line: line }); i = j; continue;
+        }
+        if (isDig(c) || (c === "." && isDig(src[i + 1] || ""))) {
+          var k = i, fl = false;
+          if (src[k] === "0" && (src[k + 1] === "x" || src[k + 1] === "X")) {
+            k += 2; while (k < n && /[0-9A-Fa-f]/.test(src[k])) k++;
+            toks.push({ t: "num", v: parseInt(src.slice(i, k), 16), line: line }); i = k; continue;
+          }
+          if (src[k] === "0" && (src[k + 1] === "b" || src[k + 1] === "B")) {
+            k += 2; while (k < n && (src[k] === "0" || src[k] === "1")) k++;
+            toks.push({ t: "num", v: parseInt(src.slice(i + 2, k), 2), line: line }); i = k; continue;
+          }
+          while (k < n && isDig(src[k])) k++;
+          if (src[k] === ".") { fl = true; k++; while (k < n && isDig(src[k])) k++; }
+          if (src[k] === "e" || src[k] === "E") {
+            fl = true; k++; if (src[k] === "+" || src[k] === "-") k++;
+            while (k < n && isDig(src[k])) k++;
+          }
+          var raw = src.slice(i, k);
+          while (k < n && /[uUlLfF]/.test(src[k])) k++;
+          toks.push({ t: "num", v: fl ? parseFloat(raw) : parseInt(raw, 10), line: line });
+          i = k; continue;
+        }
+        if (c === '"') {
+          var q = i + 1, s = "";
+          while (q < n && src[q] !== '"') {
+            if (src[q] === "\\") {
+              var e = src[q + 1];
+              s += (e === "n") ? "\n" : (e === "t") ? "\t" : (e === "r") ? "\r" : (e === "0") ? "\0" : e;
+              q += 2;
+            } else { s += src[q]; q++; }
+          }
+          if (q >= n) throw new ParseErr(line, "unterminated string literal");
+          toks.push({ t: "str", v: s, line: line }); i = q + 1; continue;
+        }
+        if (c === "'") {
+          var r = i + 1, val;
+          if (src[r] === "\\") {
+            var e2 = src[r + 1];
+            val = (e2 === "n") ? 10 : (e2 === "t") ? 9 : (e2 === "r") ? 13 : (e2 === "0") ? 0 : e2.charCodeAt(0);
+            r += 2;
+          } else { val = src[r].charCodeAt(0); r++; }
+          if (src[r] !== "'") throw new ParseErr(line, "bad character literal");
+          toks.push({ t: "num", v: val, line: line }); i = r + 1; continue;
+        }
+        var three = src.substr(i, 3), two = src.substr(i, 2);
+        if (three === "<<=" || three === ">>=") { toks.push({ t: "op", v: three, line: line }); i += 3; continue; }
+        if (["++", "--", "+=", "-=", "*=", "/=", "%=", "==", "!=", "<=", ">=", "&&", "||", "<<", ">>", "->", "&=", "|=", "^="].indexOf(two) >= 0) {
+          toks.push({ t: "op", v: two, line: line }); i += 2; continue;
+        }
+        if ("+-*/%=<>!&|^~?:;,.(){}[]".indexOf(c) >= 0) { toks.push({ t: "op", v: c, line: line }); i++; continue; }
+        throw new ParseErr(line, "unexpected character " + JSON.stringify(c));
+      }
+      toks.push({ t: "eof", v: "", line: line });
+      return toks;
+    }
+
+    // Macro expansion: replace identifier tokens with tokenized macro bodies.
+    function expandMacros(toks, macros) {
+      var names = Object.keys(macros);
+      if (!names.length) return toks;
+      var out = toks, guard = 0;
+      while (guard++ < 8) {
+        var changed = false, res = [];
+        for (var i = 0; i < out.length; i++) {
+          var tk = out[i];
+          if (tk.t === "id" && Object.prototype.hasOwnProperty.call(macros, tk.v)) {
+            var body = tokenize(macros[tk.v]);
+            for (var j = 0; j < body.length - 1; j++) {
+              res.push({ t: body[j].t, v: body[j].v, line: tk.line });
+            }
+            changed = true;
+          } else res.push(tk);
+        }
+        out = res;
+        if (!changed) break;
+      }
+      return out;
+    }
+
+    // ---------- Parser ----------
+    var TYPE_WORDS = ["const", "unsigned", "signed", "long", "short", "int", "char", "float",
+      "double", "bool", "void", "String", "byte", "word", "size_t",
+      "uint8_t", "uint16_t", "uint32_t", "int8_t", "int16_t", "int32_t", "boolean"];
+    var INT_TYPES = ["int", "long", "short", "char", "byte", "word", "size_t",
+      "uint8_t", "uint16_t", "uint32_t", "int8_t", "int16_t", "int32_t", "unsigned"];
+    function isIntType(t) {
+      var parts = String(t).split(" ");
+      for (var i = 0; i < parts.length; i++) if (INT_TYPES.indexOf(parts[i]) >= 0) return true;
+      return false;
+    }
+    function isFloatType(t) { return /(^| )(float|double)( |$)/.test(t); }
+
+    function Parser(toks) { this.toks = toks; this.p = 0; }
+    Parser.prototype.peek = function (k) {
+      return this.toks[Math.min(this.p + (k || 0), this.toks.length - 1)];
+    };
+    Parser.prototype.next = function () { return this.toks[this.p++]; };
+    Parser.prototype.atOp = function (v) { var t = this.peek(); return t.t === "op" && t.v === v; };
+    Parser.prototype.eatOp = function (v) { if (this.atOp(v)) { this.p++; return true; } return false; };
+    Parser.prototype.expectOp = function (v) {
+      var t = this.next();
+      if (t.t !== "op" || t.v !== v) throw new ParseErr(t.line, "expected '" + v + "' but found '" + (t.v || "end of file") + "'");
+      return t;
+    };
+    Parser.prototype.atTypeStart = function () {
+      var t = this.peek();
+      if (t.t !== "id") return false;
+      if (TYPE_WORDS.indexOf(t.v) >= 0) return true;
+      // user/object type: Id followed by another Id (e.g. "TFT_eSPI tft;")
+      var t2 = this.peek(1);
+      return t2.t === "id";
+    };
+    Parser.prototype.parseType = function () {
+      var words = [], t = this.peek();
+      // a leading bare identifier that is not a type word = object type name
+      if (t.t === "id" && TYPE_WORDS.indexOf(t.v) < 0) { this.next(); return t.v; }
+      while (this.peek().t === "id" && TYPE_WORDS.indexOf(this.peek().v) >= 0) {
+        words.push(this.next().v);
+      }
+      if (!words.length) throw new ParseErr(t.line, "expected a type but found '" + (t.v || "end of file") + "'");
+      return words.join(" ");
+    };
+    Parser.prototype.parseProgram = function () {
+      var items = [];
+      while (this.peek().t !== "eof") {
+        if (this.eatOp(";")) continue;
+        items.push(this.parseExternal());
+      }
+      return items;
+    };
+    Parser.prototype.parseExternal = function () {
+      var line = this.peek().line;
+      var type = this.parseType();
+      var nameTok = this.next();
+      if (nameTok.t !== "id") throw new ParseErr(nameTok.line, "expected a name after type '" + type + "'");
+      if (this.atOp("(")) {
+        var params = this.parseParams();
+        if (this.eatOp(";")) return { k: "proto", name: nameTok.v, line: line };
+        var body = this.parseBlock();
+        return { k: "func", name: nameTok.v, retType: type, params: params, body: body, line: line };
+      }
+      // global variable declaration(s)
+      var decls = [this.parseDeclarator(nameTok.v, type)];
+      while (this.eatOp(",")) {
+        var nt = this.next();
+        if (nt.t !== "id") throw new ParseErr(nt.line, "expected a variable name");
+        decls.push(this.parseDeclarator(nt.v, type));
+      }
+      this.expectOp(";");
+      return { k: "gdecl", decls: decls, line: line };
+    };
+    Parser.prototype.parseDeclarator = function (name, type) {
+      var size = null, init = null;
+      if (this.eatOp("[")) {
+        if (!this.atOp("]")) size = this.parseExpr();
+        this.expectOp("]");
+      }
+      if (this.eatOp("=")) {
+        if (this.atOp("{")) init = this.parseInitList();
+        else init = this.parseAssign();
+      } else if (this.atOp("{")) {
+        init = this.parseInitList();
+      }
+      return { name: name, type: type, size: size, init: init };
+    };
+    Parser.prototype.parseInitList = function () {
+      var line = this.peek().line;
+      this.expectOp("{");
+      var items = [];
+      if (!this.atOp("}")) {
+        items.push(this.parseAssign());
+        while (this.eatOp(",")) { if (this.atOp("}")) break; items.push(this.parseAssign()); }
+      }
+      this.expectOp("}");
+      return { k: "arrlit", items: items, line: line };
+    };
+    Parser.prototype.parseParams = function () {
+      this.expectOp("(");
+      var params = [];
+      if (this.atOp(")")) { this.next(); return params; }
+      // lone "void"
+      if (this.peek().t === "id" && this.peek().v === "void" && this.peek(1).v === ")") {
+        this.next(); this.next(); return params;
+      }
+      while (true) {
+        var ty = this.parseType();
+        this.eatOp("&"); this.eatOp("*");
+        var nt = this.next();
+        if (nt.t !== "id") throw new ParseErr(nt.line, "expected a parameter name");
+        var def = null;
+        if (this.eatOp("[")) { if (!this.atOp("]")) this.parseExpr(); this.expectOp("]"); }
+        if (this.eatOp("=")) def = this.parseAssign();
+        params.push({ name: nt.v, type: ty, def: def });
+        if (!this.eatOp(",")) break;
+      }
+      this.expectOp(")");
+      return params;
+    };
+    Parser.prototype.parseBlock = function () {
+      var line = this.peek().line;
+      this.expectOp("{");
+      var stmts = [];
+      while (!this.atOp("}")) {
+        if (this.peek().t === "eof") throw new ParseErr(line, "unterminated block — missing '}'");
+        stmts.push(this.parseStmt());
+      }
+      this.expectOp("}");
+      return { k: "block", stmts: stmts, line: line };
+    };
+    Parser.prototype.isDeclStart = function () {
+      var t = this.peek();
+      if (t.t !== "id") return false;
+      if (TYPE_WORDS.indexOf(t.v) >= 0) return true;
+      var t2 = this.peek(1);
+      return t2.t === "id"; // object type
+    };
+    Parser.prototype.parseStmt = function () {
+      var t = this.peek();
+      if (this.atOp("{")) return this.parseBlock();
+      if (this.eatOp(";")) return { k: "empty", line: t.line };
+      if (t.t === "id") {
+        if (t.v === "if") {
+          this.next(); this.expectOp("(");
+          var cond = this.parseExpr(); this.expectOp(")");
+          var then = this.parseStmt(), els = null;
+          if (this.peek().t === "id" && this.peek().v === "else") { this.next(); els = this.parseStmt(); }
+          return { k: "if", cond: cond, then: then, els: els, line: t.line };
+        }
+        if (t.v === "while") {
+          this.next(); this.expectOp("(");
+          var c2 = this.parseExpr(); this.expectOp(")");
+          return { k: "while", cond: c2, body: this.parseStmt(), line: t.line };
+        }
+        if (t.v === "do") {
+          this.next();
+          var b2 = this.parseStmt();
+          var wt = this.next();
+          if (wt.t !== "id" || wt.v !== "while") throw new ParseErr(wt.line, "expected 'while' after do-block");
+          this.expectOp("(");
+          var c3 = this.parseExpr(); this.expectOp(")"); this.expectOp(";");
+          return { k: "do", cond: c3, body: b2, line: t.line };
+        }
+        if (t.v === "for") {
+          this.next(); this.expectOp("(");
+          var init = null;
+          if (!this.atOp(";")) {
+            if (this.isDeclStart()) init = this.parseDeclStmt(true);
+            else { init = { k: "exprstmt", expr: this.parseExpr(), line: t.line }; this.expectOp(";"); }
+          } else this.expectOp(";");
+          var cond2 = null;
+          if (!this.atOp(";")) cond2 = this.parseExpr();
+          this.expectOp(";");
+          var step = null;
+          if (!this.atOp(")")) step = this.parseExpr();
+          this.expectOp(")");
+          return { k: "for", init: init, cond: cond2, step: step, body: this.parseStmt(), line: t.line };
+        }
+        if (t.v === "return") {
+          this.next();
+          var rv = null;
+          if (!this.atOp(";")) rv = this.parseExpr();
+          this.expectOp(";");
+          return { k: "ret", expr: rv, line: t.line };
+        }
+        if (t.v === "break") { this.next(); this.expectOp(";"); return { k: "break", line: t.line }; }
+        if (t.v === "continue") { this.next(); this.expectOp(";"); return { k: "cont", line: t.line }; }
+      }
+      if (this.isDeclStart()) return this.parseDeclStmt(false);
+      var e = this.parseExpr();
+      this.expectOp(";");
+      return { k: "exprstmt", expr: e, line: t.line };
+    };
+    Parser.prototype.parseDeclStmt = function (inFor) {
+      var line = this.peek().line;
+      var type = this.parseType();
+      var decls = [];
+      while (true) {
+        this.eatOp("*"); this.eatOp("&");
+        var nt = this.next();
+        if (nt.t !== "id") throw new ParseErr(nt.line, "expected a variable name");
+        decls.push(this.parseDeclarator(nt.v, type));
+        if (!this.eatOp(",")) break;
+      }
+      if (!inFor) this.expectOp(";");
+      else this.expectOp(";");
+      return { k: "decl", decls: decls, line: line };
+    };
+    // ----- expressions -----
+    Parser.prototype.parseExpr = function () { return this.parseAssign(); };
+    Parser.prototype.parseAssign = function () {
+      var left = this.parseCond();
+      var t = this.peek();
+      if (t.t === "op" && ["=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="].indexOf(t.v) >= 0) {
+        this.next();
+        var val = this.parseAssign();
+        return { k: "assign", op: t.v, target: left, value: val, line: t.line };
+      }
+      return left;
+    };
+    Parser.prototype.parseCond = function () {
+      var e = this.parseBin(1);
+      if (this.eatOp("?")) {
+        var a = this.parseExpr();
+        this.expectOp(":");
+        var b = this.parseCond();
+        return { k: "cond", c: e, a: a, b: b, line: e.line };
+      }
+      return e;
+    };
+    var BINP = { "||": 1, "&&": 2, "|": 3, "^": 4, "&": 5, "==": 6, "!=": 6, "<": 7, ">": 7, "<=": 7, ">=": 7, "<<": 8, ">>": 8, "+": 9, "-": 9, "*": 10, "/": 10, "%": 10 };
+    Parser.prototype.parseBin = function (minP) {
+      var left = this.parseUnary();
+      while (true) {
+        var t = this.peek();
+        if (t.t !== "op" || !(t.v in BINP) || BINP[t.v] < minP) break;
+        this.next();
+        var right = this.parseBin(BINP[t.v] + 1);
+        left = { k: "bin", op: t.v, l: left, r: right, line: t.line };
+      }
+      return left;
+    };
+    Parser.prototype.isCastAhead = function () {
+      // '(' type-words ')'
+      var i = this.p + 1, cnt = 0;
+      while (i < this.toks.length && this.toks[i].t === "id" && TYPE_WORDS.indexOf(this.toks[i].v) >= 0) { i++; cnt++; }
+      return cnt > 0 && i < this.toks.length && this.toks[i].t === "op" && this.toks[i].v === ")";
+    };
+    Parser.prototype.parseUnary = function () {
+      var t = this.peek();
+      if (t.t === "op" && (t.v === "-" || t.v === "!" || t.v === "~" || t.v === "+")) {
+        this.next();
+        return { k: "un", op: t.v, e: this.parseUnary(), line: t.line };
+      }
+      if (t.t === "op" && (t.v === "++" || t.v === "--")) {
+        this.next();
+        return { k: "pre", op: t.v, e: this.parseUnary(), line: t.line };
+      }
+      if (t.t === "op" && t.v === "(" && this.isCastAhead()) {
+        this.next();
+        var ty = this.parseType();
+        this.expectOp(")");
+        return { k: "cast", type: ty, e: this.parseUnary(), line: t.line };
+      }
+      return this.parsePostfix();
+    };
+    Parser.prototype.parsePostfix = function () {
+      var e = this.parsePrimary();
+      while (true) {
+        var t = this.peek();
+        if (t.t === "op" && t.v === "(") {
+          this.next();
+          var args = [];
+          if (!this.atOp(")")) {
+            args.push(this.parseAssign());
+            while (this.eatOp(",")) args.push(this.parseAssign());
+          }
+          this.expectOp(")");
+          e = { k: "call", callee: e, args: args, line: t.line };
+        } else if (t.t === "op" && t.v === "[") {
+          this.next();
+          var idx = this.parseExpr();
+          this.expectOp("]");
+          e = { k: "index", obj: e, idx: idx, line: t.line };
+        } else if (t.t === "op" && (t.v === "." || t.v === "->")) {
+          this.next();
+          var mt = this.next();
+          if (mt.t !== "id") throw new ParseErr(mt.line, "expected a member name after '" + t.v + "'");
+          e = { k: "member", obj: e, name: mt.v, line: t.line };
+        } else if (t.t === "op" && (t.v === "++" || t.v === "--")) {
+          this.next();
+          e = { k: "post", op: t.v, e: e, line: t.line };
+        } else break;
+      }
+      return e;
+    };
+    Parser.prototype.parsePrimary = function () {
+      var t = this.next();
+      if (t.t === "num") return { k: "num", v: t.v, line: t.line };
+      if (t.t === "str") return { k: "str", v: t.v, line: t.line };
+      if (t.t === "id") {
+        if (t.v === "true") return { k: "bool", v: true, line: t.line };
+        if (t.v === "false") return { k: "bool", v: false, line: t.line };
+        return { k: "ident", name: t.v, line: t.line };
+      }
+      if (t.t === "op" && t.v === "(") {
+        var e = this.parseExpr();
+        this.expectOp(")");
+        return e;
+      }
+      if (t.t === "op" && t.v === "{") {
+        this.p--; // let parseInitList handle it
+        return this.parseInitList();
+      }
+      throw new ParseErr(t.line, "unexpected '" + (t.v || "end of file") + "' in expression");
+    };
+
+    // ---------- Evaluator ----------
+    var stepCount = 0, stepLimit = 250000;
+    function step() {
+      if (++stepCount > stepLimit) throw { budget: true };
+    }
+    function Env(parent) { this.vars = new Map(); this.parent = parent || null; }
+    Env.prototype.find = function (name) {
+      var e = this;
+      while (e) { if (e.vars.has(name)) return e; e = e.parent; }
+      return null;
+    };
+    Env.prototype.declare = function (name, value, type) {
+      this.vars.set(name, { v: value, t: type || "" });
+    };
+    function truthy(v) {
+      if (v === true) return true;
+      if (v === false || v === null || v === undefined) return false;
+      if (typeof v === "number") return v !== 0 && !isNaN(v);
+      if (typeof v === "string") return v.length > 0;
+      return true;
+    }
+    function numOf(v) {
+      if (typeof v === "boolean") return v ? 1 : 0;
+      if (typeof v === "number") return v;
+      if (typeof v === "string") { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+      return 0;
+    }
+    function coerce(v, type) {
+      if (type && isIntType(type) && typeof v === "number") return Math.trunc(v);
+      if (type === "bool" || type === "boolean") return truthy(v);
+      if (type === "String" && typeof v !== "string") return fmtVal(v);
+      return v;
+    }
+    function defaultFor(type) {
+      if (type === "String") return "";
+      if (type === "bool" || type === "boolean") return false;
+      return 0;
+    }
+
+    var PROG = null; // active program during evaluation
+
+    function evalExpr(node, env) {
+      step();
+      switch (node.k) {
+        case "num": case "str": case "bool": return node.v;
+        case "arrlit": {
+          var arr = [];
+          for (var i = 0; i < node.items.length; i++) arr.push(evalExpr(node.items[i], env));
+          return arr;
+        }
+        case "ident": {
+          var e = env.find(node.name);
+          if (!e) throw new RuntimeErr(node.line, "'" + node.name + "' was not declared in this scope");
+          return e.vars.get(node.name).v;
+        }
+        case "member": {
+          var obj = evalExpr(node.obj, env);
+          return memberGet(obj, node.name, node.line);
+        }
+        case "index": {
+          var o = evalExpr(node.obj, env), ix = evalExpr(node.idx, env);
+          if (Array.isArray(o)) return o[Math.trunc(numOf(ix))];
+          if (typeof o === "string") return o.charCodeAt(Math.trunc(numOf(ix))) || 0;
+          throw new RuntimeErr(node.line, "subscripted value is not an array");
+        }
+        case "cast": {
+          var cv = evalExpr(node.e, env);
+          if (isIntType(node.type)) return Math.trunc(numOf(cv));
+          if (node.type === "bool" || node.type === "boolean") return truthy(cv);
+          if (node.type === "char") return Math.trunc(numOf(cv)) & 0xFF;
+          return cv;
+        }
+        case "un": {
+          var uv = evalExpr(node.e, env);
+          if (node.op === "-") return -numOf(uv);
+          if (node.op === "+") return numOf(uv);
+          if (node.op === "!") return !truthy(uv);
+          if (node.op === "~") return ~Math.trunc(numOf(uv));
+          break;
+        }
+        case "pre": case "post": {
+          var cur = evalExpr(node.e, env);
+          var nv = numOf(cur) + (node.op === "++" ? 1 : -1);
+          assignTo(node.e, nv, env, node.line);
+          return node.k === "pre" ? nv : cur;
+        }
+        case "bin": return evalBin(node, env);
+        case "cond":
+          return truthy(evalExpr(node.c, env)) ? evalExpr(node.a, env) : evalExpr(node.b, env);
+        case "assign": {
+          var val = evalExpr(node.value, env);
+          if (node.op !== "=") {
+            var cur2 = evalExpr(node.target, env);
+            val = applyBin(node.op.slice(0, -1), cur2, val, node.line);
+          }
+          assignTo(node.target, val, env, node.line);
+          return val;
+        }
+        case "call": return evalCall(node, env);
+      }
+      throw new RuntimeErr(node.line || 0, "unsupported expression");
+    }
+
+    function evalBin(node, env) {
+      if (node.op === "&&") {
+        var l = evalExpr(node.l, env);
+        if (!truthy(l)) return false;
+        return truthy(evalExpr(node.r, env));
+      }
+      if (node.op === "||") {
+        var l2 = evalExpr(node.l, env);
+        if (truthy(l2)) return true;
+        return truthy(evalExpr(node.r, env));
+      }
+      var a = evalExpr(node.l, env), b = evalExpr(node.r, env);
+      return applyBin(node.op, a, b, node.line);
+    }
+    function applyBin(op, a, b, line) {
+      switch (op) {
+        case "+":
+          if (typeof a === "string" || typeof b === "string") return fmtVal(a) + fmtVal(b);
+          return numOf(a) + numOf(b);
+        case "-": return numOf(a) - numOf(b);
+        case "*": return numOf(a) * numOf(b);
+        case "/": {
+          var x = numOf(a), y = numOf(b);
+          if (y === 0) return 0;
+          // Float division: int results are restored by int-typed
+          // assignment coercion and (int) casts, matching C closely
+          // enough for the subset (2000.0 must divide as a double).
+          return x / y;
+        }
+        case "%": {
+          var x2 = numOf(a), y2 = numOf(b);
+          if (y2 === 0) return 0;
+          return x2 - Math.trunc(x2 / y2) * y2;
+        }
+        case "<<": return Math.trunc(numOf(a)) << Math.trunc(numOf(b));
+        case ">>": return Math.trunc(numOf(a)) >> Math.trunc(numOf(b));
+        case "&": return Math.trunc(numOf(a)) & Math.trunc(numOf(b));
+        case "|": return Math.trunc(numOf(a)) | Math.trunc(numOf(b));
+        case "^": return Math.trunc(numOf(a)) ^ Math.trunc(numOf(b));
+        case "==": return looseEq(a, b);
+        case "!=": return !looseEq(a, b);
+        case "<": return cmpVals(a, b) < 0;
+        case ">": return cmpVals(a, b) > 0;
+        case "<=": return cmpVals(a, b) <= 0;
+        case ">=": return cmpVals(a, b) >= 0;
+      }
+      throw new RuntimeErr(line || 0, "unsupported operator '" + op + "'");
+    }
+    function looseEq(a, b) {
+      if (typeof a === "string" && typeof b === "string") return a === b;
+      if (typeof a === "boolean" || typeof b === "boolean") return truthy(a) === truthy(b);
+      return numOf(a) === numOf(b);
+    }
+    function cmpVals(a, b) {
+      if (typeof a === "string" && typeof b === "string") return a < b ? -1 : (a > b ? 1 : 0);
+      var x = numOf(a), y = numOf(b);
+      return x < y ? -1 : (x > y ? 1 : 0);
+    }
+
+    function memberGet(obj, name, line) {
+      if (obj && obj.__host) {
+        if (name in obj) return obj[name];
+        throw new RuntimeErr(line, "host object has no member '" + name + "'");
+      }
+      if (typeof obj === "string") {
+        if (name === "length") return obj.length;
+        return makeStringMethod(obj, name, line);
+      }
+      if (Array.isArray(obj)) {
+        if (name === "length") return obj.length;
+        throw new RuntimeErr(line, "array has no member '" + name + "'");
+      }
+      throw new RuntimeErr(line, "member access '." + name + "' on a non-object value");
+    }
+    function makeStringMethod(s, name, line) {
+      var fn = function () {
+        var a = arguments;
+        if (name === "length") return s.length;
+        if (name === "charAt") return s.charCodeAt(Math.trunc(numOf(a[0]))) || 0;
+        if (name === "indexOf") return s.indexOf(String(a[0]));
+        if (name === "substring") return s.substring(Math.trunc(numOf(a[0])), a.length > 1 ? Math.trunc(numOf(a[1])) : undefined);
+        if (name === "toInt") return parseInt(s, 10) || 0;
+        if (name === "toFloat") return parseFloat(s) || 0;
+        throw new RuntimeErr(line, "String has no method '" + name + "' in the sim subset");
+      };
+      fn.__hostFn = true;
+      return fn;
+    }
+
+    function assignTo(target, val, env, line) {
+      if (target.k === "ident") {
+        var e = env.find(target.name);
+        if (!e) throw new RuntimeErr(line, "'" + target.name + "' was not declared in this scope");
+        var ent = e.vars.get(target.name);
+        ent.v = coerce(val, ent.t);
+        return;
+      }
+      if (target.k === "index") {
+        var o = evalExpr(target.obj, env), ix = evalExpr(target.idx, env);
+        if (!Array.isArray(o)) throw new RuntimeErr(line, "subscript assignment on a non-array");
+        o[Math.trunc(numOf(ix))] = val;
+        return;
+      }
+      if (target.k === "member") {
+        var mo = evalExpr(target.obj, env);
+        if (mo && mo.__host) { mo[target.name] = val; return; }
+        throw new RuntimeErr(line, "cannot assign to '." + target.name + "'");
+      }
+      throw new RuntimeErr(line, "invalid assignment target");
+    }
+
+    function evalCall(node, env) {
+      var callee = node.callee, args = [], i;
+      if (callee.k === "member") {
+        var obj = evalExpr(callee.obj, env);
+        for (i = 0; i < node.args.length; i++) args.push(evalExpr(node.args[i], env));
+        if (obj && obj.__host) {
+          var fn = obj[callee.name];
+          if (typeof fn !== "function") throw new RuntimeErr(node.line, "'" + callee.name + "' is not a callable member");
+          return fn.apply(null, args);
+        }
+        if (typeof obj === "string") {
+          var sm = makeStringMethod(obj, callee.name, node.line);
+          return sm.apply(null, args);
+        }
+        throw new RuntimeErr(node.line, "cannot call '." + callee.name + "' here");
+      }
+      if (callee.k === "ident") {
+        var name = callee.name;
+        for (i = 0; i < node.args.length; i++) args.push(evalExpr(node.args[i], env));
+        if (PROG && PROG.funcs[name]) return callUser(PROG.funcs[name], args, node.line);
+        if (BUILTINS[name]) return BUILTINS[name](args, node.line);
+        if (TYPE_WORDS.indexOf(name) >= 0) { // function-style cast
+          var v = args.length ? args[0] : 0;
+          if (isIntType(name)) return Math.trunc(numOf(v));
+          if (name === "bool" || name === "boolean") return truthy(v);
+          if (name === "String") return fmtVal(v);
+          return v;
+        }
+        throw new RuntimeErr(node.line, "unknown function '" + name + "' — not in the sim HAL (see HAL Reference)");
+      }
+      var f = evalExpr(callee, env);
+      for (i = 0; i < node.args.length; i++) args.push(evalExpr(node.args[i], env));
+      if (typeof f === "function") return f.apply(null, args);
+      throw new RuntimeErr(node.line, "attempt to call a non-function");
+    }
+
+    function callUser(fn, args, line) {
+      var env = new Env(PROG.genv);
+      for (var i = 0; i < fn.params.length; i++) {
+        var p = fn.params[i], v;
+        if (i < args.length) v = args[i];
+        else if (p.def) v = evalExpr(p.def, PROG.genv);
+        else v = defaultFor(p.type);
+        env.declare(p.name, coerce(v, p.type), p.type);
+      }
+      try {
+        execBlock(fn.body, env, false);
+      } catch (sig) {
+        if (sig && sig.__ret) return coerce(sig.v, fn.retType);
+        throw sig;
+      }
+      return defaultFor(fn.retType);
+    }
+
+    function execBlock(block, env, newScope) {
+      var e = newScope === false ? env : new Env(env);
+      for (var i = 0; i < block.stmts.length; i++) execStmt(block.stmts[i], e);
+    }
+    function execStmt(node, env) {
+      step();
+      switch (node.k) {
+        case "empty": return;
+        case "block": execBlock(node, env, true); return;
+        case "decl": execDecl(node, env); return;
+        case "exprstmt": evalExpr(node.expr, env); return;
+        case "if":
+          if (truthy(evalExpr(node.cond, env))) execStmt(node.then, env);
+          else if (node.els) execStmt(node.els, env);
+          return;
+        case "while":
+          while (truthy(evalExpr(node.cond, env))) {
+            try { execStmt(node.body, env); }
+            catch (s) { if (s && s.__brk) break; if (s && s.__cont) continue; throw s; }
+          }
+          return;
+        case "do":
+          do {
+            try { execStmt(node.body, env); }
+            catch (s2) { if (s2 && s2.__brk) break; if (!(s2 && s2.__cont)) throw s2; }
+          } while (truthy(evalExpr(node.cond, env)));
+          return;
+        case "for": {
+          var fe = new Env(env);
+          if (node.init) execStmt(node.init, fe);
+          while (true) {
+            if (node.cond && !truthy(evalExpr(node.cond, fe))) break;
+            try { execStmt(node.body, fe); }
+            catch (s3) { if (s3 && s3.__brk) break; if (!(s3 && s3.__cont)) throw s3; }
+            if (node.step) evalExpr(node.step, fe);
+          }
+          return;
+        }
+        case "ret":
+          throw { __ret: true, v: node.expr ? evalExpr(node.expr, env) : undefined };
+        case "break": throw { __brk: true };
+        case "cont": throw { __cont: true };
+      }
+      throw new RuntimeErr(node.line || 0, "unsupported statement");
+    }
+    function execDecl(node, env) {
+      for (var i = 0; i < node.decls.length; i++) {
+        var d = node.decls[i], v;
+        if (d.size) {
+          var sz = Math.max(0, Math.trunc(numOf(evalExpr(d.size, env))));
+          v = [];
+          for (var j = 0; j < sz; j++) v.push(defaultFor(d.type));
+          if (d.init) {
+            var initArr = evalExpr(d.init, env);
+            if (Array.isArray(initArr)) for (var q = 0; q < Math.min(sz, initArr.length); q++) v[q] = initArr[q];
+          }
+        } else if (d.init) {
+          v = evalExpr(d.init, env);
+        } else v = defaultFor(d.type);
+        env.declare(d.name, Array.isArray(v) ? v : coerce(v, d.type), d.type);
+      }
+    }
+
+    // ---------- Built-in (HAL) functions ----------
+    var BUILTINS = {
+      pinMode: function () { },
+      digitalWrite: function (a) { S.pins[Math.trunc(numOf(a[0]))] = truthy(a[1]) ? 1 : 0; },
+      digitalRead: function (a) {
+        var p = Math.trunc(numOf(a[0]));
+        if (p === 19) return S.btn.b1 ? 1 : 0;
+        if (p === 15) return S.btn.b2 ? 1 : 0;
+        return S.pins[p] || 0;
+      },
+      delay: function (a) { S.now += Math.max(0, numOf(a[0])); },
+      millis: function () { return Math.floor(S.now); },
+      micros: function () { return Math.floor(S.now * 1000); },
+      touched: function () { return S.touch.down; },
+      touchX: function () { return S.touch.x; },
+      touchY: function () { return S.touch.y; },
+      swiped: function () {
+        if (S.touch.swipePending) { S.touch.swipePending = false; return true; }
+        return false;
+      },
+      swipeDir: function () { return S.touch.swipeDirVal; },
+      buttonB1: function () { return S.btn.b1; },
+      buttonB2: function () { return S.btn.b2; },
+      batteryPercent: function () { return Math.round(S.battery); },
+      batteryVolts: function () { return batteryVoltsCalc(); },
+      imuAX: function () { return currentIMU().ax; },
+      imuAY: function () { return currentIMU().ay; },
+      imuAZ: function () { return imuAZ(); },
+      imuGX: function () { return currentIMU().gx; },
+      imuGY: function () { return currentIMU().gy; },
+      imuGZ: function () { return currentIMU().gz; },
+      sdPresent: function () { return S.sdPresent; },
+      sdCount: function () { return S.sdPresent ? SD_FILES.length : 0; },
+      sdName: function (a) {
+        if (!S.sdPresent) return "";
+        var f = SD_FILES[Math.trunc(numOf(a[0]))];
+        return f ? f.name : "";
+      },
+      sdSize: function (a) {
+        if (!S.sdPresent) return 0;
+        var f = SD_FILES[Math.trunc(numOf(a[0]))];
+        return f ? sdFileSize(f) : 0;
+      },
+      sdRead: function (a) {
+        if (!S.sdPresent) return "";
+        var f = SD_FILES[Math.trunc(numOf(a[0]))];
+        return (f && f.content != null) ? f.content : "";
+      },
+      sdReadNamed: function (a) {
+        if (!S.sdPresent) return "";
+        var want = String(a[0]);
+        for (var i = 0; i < SD_FILES.length; i++) {
+          if (SD_FILES[i].name === want) return SD_FILES[i].content != null ? SD_FILES[i].content : "";
+        }
+        return "";
+      },
+      color565: function (a) {
+        return ((numOf(a[0]) & 0xF8) << 8) | ((numOf(a[1]) & 0xFC) << 3) | ((numOf(a[2]) & 0xFF) >> 3);
+      },
+      abs: function (a) { return Math.abs(numOf(a[0])); },
+      fabs: function (a) { return Math.abs(numOf(a[0])); },
+      min: function (a) { return Math.min(numOf(a[0]), numOf(a[1])); },
+      max: function (a) { return Math.max(numOf(a[0]), numOf(a[1])); },
+      constrain: function (a) {
+        var v = numOf(a[0]), lo = numOf(a[1]), hi = numOf(a[2]);
+        return v < lo ? lo : (v > hi ? hi : v);
+      },
+      map: function (a) {
+        var x = numOf(a[0]), inLo = numOf(a[1]), inHi = numOf(a[2]), outLo = numOf(a[3]), outHi = numOf(a[4]);
+        if (inHi === inLo) return outLo;
+        return outLo + (x - inLo) * (outHi - outLo) / (inHi - inLo);
+      },
+      random: function (a) {
+        if (a.length === 0) return Math.floor(Math.random() * 2147483647);
+        if (a.length === 1) return Math.floor(Math.random() * Math.max(1, Math.trunc(numOf(a[0]))));
+        var lo = Math.trunc(numOf(a[0])), hi = Math.trunc(numOf(a[1]));
+        return lo + Math.floor(Math.random() * Math.max(1, hi - lo));
+      },
+      sqrt: function (a) { return Math.sqrt(numOf(a[0])); },
+      pow: function (a) { return Math.pow(numOf(a[0]), numOf(a[1])); },
+      sin: function (a) { return Math.sin(numOf(a[0])); },
+      cos: function (a) { return Math.cos(numOf(a[0])); },
+      atan2: function (a) { return Math.atan2(numOf(a[0]), numOf(a[1])); },
+      floor: function (a) { return Math.floor(numOf(a[0])); },
+      ceil: function (a) { return Math.ceil(numOf(a[0])); },
+      round: function (a) { return Math.round(numOf(a[0])); }
+    };
+
+    function currentIMU() {
+      if (performance.now() < S.imu.shakeUntil) {
+        return {
+          ax: (Math.random() * 4 - 2), ay: (Math.random() * 4 - 2),
+          gx: (Math.random() * 500 - 250), gy: (Math.random() * 500 - 250), gz: (Math.random() * 500 - 250)
+        };
+      }
+      return { ax: S.imu.ax, ay: S.imu.ay, gx: 0, gy: 0, gz: 0 };
+    }
+
+    // ---------- Program loading ----------
+    function loadProgram(items) {
+      var genv = new Env(null);
+      var consts = {
+        HIGH: 1, LOW: 0, INPUT: 0, OUTPUT: 1, INPUT_PULLUP: 2, INPUT_PULLDOWN: 3,
+        DEC: 10, HEX: 16, OCT: 8, BIN: 2,
+        BLACK: 0x0000, NAVY: 0x000F, DARKGREEN: 0x03E0, DARKCYAN: 0x03EF,
+        MAROON: 0x7800, PURPLE: 0x780F, OLIVE: 0x7BE0, LIGHTGREY: 0xC618,
+        DARKGREY: 0x7BEF, BLUE: 0x001F, GREEN: 0x07E0, CYAN: 0x07FF,
+        RED: 0xF800, MAGENTA: 0xF81F, YELLOW: 0xFFE0, WHITE: 0xFFFF,
+        ORANGE: 0xFD20, GREENYELLOW: 0xAFE5, PINK: 0xF81F,
+        BTN_A: 19, BTN_B: 15, BAT_ADC: 16, TFT_CS: 2, TFT_DC: 3, SD_CS: 6,
+        TOUCH_INT: 7, IMU_INT: 14, TFT_RST: 17, TFT_BL: 18
+      };
+      for (var dn = 0; dn <= 19; dn++) consts["D" + dn] = dn;
+      var keys = Object.keys(consts);
+      for (var i = 0; i < keys.length; i++) genv.declare(keys[i], consts[keys[i]], "int");
+      genv.declare("display", displayObj, "");
+      genv.declare("tft", displayObj, "");
+      genv.declare("Serial", serialObj, "");
+      genv.declare("PI", Math.PI, "float");
+
+      var prog = { funcs: {}, genv: genv };
+      var prev = PROG; PROG = prog;
+      try {
+        for (var j = 0; j < items.length; j++) {
+          var it = items[j];
+          if (it.k === "func") prog.funcs[it.name] = it;
+          else if (it.k === "gdecl") execDecl(it, genv);
+        }
+      } finally { PROG = prev; }
+      if (!prog.funcs.setup) throw new ParseErr(1, "sketch has no setup() function");
+      if (!prog.funcs.loop) throw new ParseErr(1, "sketch has no loop() function");
+      return prog;
+    }
+
+    // ================================================================
+    // Example sketches (written in the sim subset)
+    // ================================================================
+    var EXAMPLES = {
+      hello: {
+        name: "Hello XIAO",
+        code: [
+          "// Hello XIAO — the Seeed getting-started sketch, sim build.",
+          "// On real hardware this uses Seeed_GFX2; here display is built in.",
+          "#include <Seeed_GFX2.h>",
+          "",
+          "int count = 0;",
+          "unsigned long lastTick = 0;",
+          "",
+          "void setup() {",
+          "  Serial.begin(115200);",
+          "  display.begin();",
+          "  display.setRotation(1);   // landscape, 320x172",
+          "  display.fillScreen(BLACK);",
+          "  display.setTextColor(GREEN);",
+          "  display.setTextSize(3);",
+          "  display.setCursor(52, 56);",
+          "  display.println(\"Hello XIAO!\");",
+          "  display.setTextSize(1);",
+          "  display.setTextColor(WHITE);",
+          "  display.setCursor(52, 96);",
+          "  display.println(\"XIAO ESP32S3 Plus - 320x172 JD9853A\");",
+          "  Serial.println(\"Hello XIAO running\");",
+          "}",
+          "",
+          "void loop() {",
+          "  if (millis() - lastTick >= 1000) {",
+          "    lastTick = millis();",
+          "    count++;",
+          "    Serial.print(\"uptime s: \");",
+          "    Serial.println(count);",
+          "  }",
+          "}"
+        ].join("\n")
+      },
+      paint: {
+        name: "Touch Paint",
+        code: [
+          "// Touch Paint — pointer is the AXS5106L touch.",
+          "// Drag on the screen to draw. B1 clears, B2 cycles the colour.",
+          "",
+          "int palette[6] = { RED, GREEN, BLUE, YELLOW, WHITE, MAGENTA };",
+          "int ci = 0;",
+          "bool lastB2 = false;",
+          "",
+          "void banner() {",
+          "  display.setTextSize(1);",
+          "  display.setTextColor(WHITE);",
+          "  display.setCursor(6, 6);",
+          "  display.print(\"Touch to paint - B1 clear, B2 colour\");",
+          "}",
+          "",
+          "void setup() {",
+          "  Serial.begin(115200);",
+          "  display.begin();",
+          "  display.setRotation(1);",
+          "  display.fillScreen(BLACK);",
+          "  banner();",
+          "  Serial.println(\"Touch Paint ready\");",
+          "}",
+          "",
+          "void loop() {",
+          "  if (touched()) {",
+          "    display.fillCircle(touchX(), touchY(), 5, palette[ci]);",
+          "  }",
+          "  if (buttonB1()) {",
+          "    display.fillScreen(BLACK);",
+          "    banner();",
+          "    Serial.println(\"cleared\");",
+          "    delay(200);",
+          "  }",
+          "  bool b2 = buttonB2();",
+          "  if (b2 && !lastB2) {",
+          "    ci = (ci + 1) % 6;",
+          "    Serial.print(\"colour index: \");",
+          "    Serial.println(ci);",
+          "  }",
+          "  lastB2 = b2;",
+          "  delay(10);",
+          "}"
+        ].join("\n")
+      },
+      dash: {
+        name: "Dashboard",
+        code: [
+          "// Dashboard — battery and IMU readouts.",
+          "// Redraws only when a value actually changes.",
+          "// Try the Battery and Tilt sliders in the Controls panel.",
+          "",
+          "int lastBat = -1;",
+          "float lastAx = 99.0;",
+          "float lastAy = 99.0;",
+          "",
+          "void setup() {",
+          "  Serial.begin(115200);",
+          "  display.begin();",
+          "  display.setRotation(1);",
+          "  Serial.println(\"Dashboard ready\");",
+          "}",
+          "",
+          "void drawBar(int y, float v, int colour) {",
+          "  int w = (int)(v * 90.0);",
+          "  display.drawRect(158, y - 2, 4, 14, WHITE);",
+          "  if (w >= 0) display.fillRect(160, y, w, 10, colour);",
+          "  else display.fillRect(160 + w, y, -w, 10, colour);",
+          "}",
+          "",
+          "void loop() {",
+          "  int b = batteryPercent();",
+          "  float ax = imuAX();",
+          "  float ay = imuAY();",
+          "  if (b == lastBat && ax == lastAx && ay == lastAy) {",
+          "    delay(30);",
+          "    return;",
+          "  }",
+          "  lastBat = b; lastAx = ax; lastAy = ay;",
+          "",
+          "  display.fillScreen(BLACK);",
+          "  display.setTextColor(WHITE);",
+          "  display.setTextSize(2);",
+          "  display.setCursor(10, 8);",
+          "  display.print(\"Dashboard\");",
+          "",
+          "  display.setTextSize(1);",
+          "  display.setCursor(10, 42);",
+          "  display.print(\"Battery\");",
+          "  display.drawRect(10, 56, 200, 14, WHITE);",
+          "  int bw = (b * 196) / 100;",
+          "  int bc = GREEN;",
+          "  if (b < 20) bc = RED;",
+          "  else if (b < 50) bc = YELLOW;",
+          "  display.fillRect(12, 58, bw, 10, bc);",
+          "  display.setCursor(220, 59);",
+          "  display.print(b);",
+          "  display.print(\"%  \");",
+          "  display.print(batteryVolts());",
+          "  display.print(\"V\");",
+          "",
+          "  display.setCursor(10, 92);",
+          "  display.print(\"Tilt X\");",
+          "  drawBar(90, ax, CYAN);",
+          "  display.setCursor(10, 122);",
+          "  display.print(\"Tilt Y\");",
+          "  drawBar(120, ay, MAGENTA);",
+          "",
+          "  display.setCursor(10, 150);",
+          "  display.print(\"ax \");",
+          "  display.print(ax);",
+          "  display.print(\"  ay \");",
+          "  display.print(ay);",
+          "  display.print(\"  az \");",
+          "  display.print(imuAZ());",
+          "",
+          "  Serial.print(\"bat=\");",
+          "  Serial.print(b);",
+          "  Serial.print(\"% ax=\");",
+          "  Serial.println(ax);",
+          "  delay(30);",
+          "}"
+        ].join("\n")
+      },
+      hold: {
+        name: "Hold & Buttons",
+        code: [
+          "// Hold & Buttons — hold the screen still and the border",
+          "// fills over 2 seconds, like hold-to-launch. Moving your",
+          "// pointer (a swipe) never starts the timer.",
+          "// B1 (D19) and B2 (D15) states show live on screen.",
+          "",
+          "unsigned long pressStart = 0;",
+          "bool holding = false;",
+          "bool launched = false;",
+          "",
+          "void setup() {",
+          "  Serial.begin(115200);",
+          "  display.begin();",
+          "  display.setRotation(1);",
+          "  Serial.println(\"Hold demo ready\");",
+          "}",
+          "",
+          "void border(float p) {",
+          "  // p goes 0..1 around the four edges in turn",
+          "  int W = display.width();",
+          "  int H = display.height();",
+          "  int seg = (int)(p * 4.0);",
+          "  float f = p * 4.0 - seg;",
+          "  if (seg >= 1) display.fillRect(0, 0, W, 4, GREEN);",
+          "  else display.fillRect(0, 0, (int)(W * f), 4, GREEN);",
+          "  if (seg >= 2) display.fillRect(W - 4, 0, 4, H, GREEN);",
+          "  else if (seg == 1) display.fillRect(W - 4, 0, 4, (int)(H * f), GREEN);",
+          "  if (seg >= 3) display.fillRect(0, H - 4, W, 4, GREEN);",
+          "  else if (seg == 2) display.fillRect((int)(W * (1.0 - f)), H - 4, (int)(W * f), 4, GREEN);",
+          "  if (seg == 3) display.fillRect(0, (int)(H * (1.0 - f)), 4, (int)(H * f), GREEN);",
+          "}",
+          "",
+          "void loop() {",
+          "  bool down = touched();",
+          "  if (down && !holding) {",
+          "    holding = true;",
+          "    launched = false;",
+          "    pressStart = millis();",
+          "  }",
+          "  if (!down) holding = false;",
+          "",
+          "  float p = 0;",
+          "  if (holding) {",
+          "    p = (millis() - pressStart) / 2000.0;",
+          "    if (p >= 1.0) {",
+          "      p = 1.0;",
+          "      if (!launched) {",
+          "        launched = true;",
+          "        Serial.println(\"LAUNCH (held 2 s)\");",
+          "      }",
+          "    }",
+          "  }",
+          "",
+          "  display.fillScreen(BLACK);",
+          "  border(p);",
+          "  display.setTextColor(WHITE);",
+          "  display.setTextSize(2);",
+          "  display.setCursor(58, 34);",
+          "  if (launched) {",
+          "    display.setTextColor(GREEN);",
+          "    display.print(\"LAUNCHED!\");",
+          "  } else if (holding) {",
+          "    display.print(\"HOLD...\");",
+          "  } else {",
+          "    display.print(\"HOLD SCREEN\");",
+          "  }",
+          "  display.setTextSize(1);",
+          "  display.setTextColor(WHITE);",
+          "  display.setCursor(58, 62);",
+          "  display.print(\"progress \");",
+          "  display.print((int)(p * 100.0));",
+          "  display.print(\"%\");",
+          "",
+          "  // button state boxes",
+          "  if (buttonB1()) display.fillRect(58, 96, 84, 34, GREEN);",
+          "  else display.drawRect(58, 96, 84, 34, WHITE);",
+          "  if (buttonB2()) display.fillRect(178, 96, 84, 34, GREEN);",
+          "  else display.drawRect(178, 96, 84, 34, WHITE);",
+          "  display.setCursor(84, 109);",
+          "  display.print(\"B1 BACK\");",
+          "  display.setCursor(196, 109);",
+          "  display.print(\"B2 SEL\");",
+          "",
+          "  if (swiped()) {",
+          "    Serial.print(\"swipe dir: \");",
+          "    Serial.println(swipeDir());",
+          "  }",
+          "  delay(20);",
+          "}"
+        ].join("\n")
+      }
+    };
+
+    // ================================================================
+    // Runner: build, boot, frame loop, blit
+    // ================================================================
+    var buildOut = document.getElementById("buildOut");
+    var serialOut = document.getElementById("serialOut");
+    var statusEl = document.getElementById("status");
+    var editor = document.getElementById("code");
+    var gutter = document.getElementById("gutter");
+    var currentExample = "hello";
+    var editedCopies = {}; // per-example in-page edits (session only)
+
+    function logBuild(html, cls) {
+      var span = document.createElement("span");
+      if (cls) span.className = cls;
+      span.innerHTML = html;
+      buildOut.appendChild(span);
+      buildOut.scrollTop = buildOut.scrollHeight;
+    }
+    function esc(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+    function setStatus(text, cls) {
+      statusEl.textContent = text;
+      statusEl.className = cls || "";
+    }
+    function serialLog(text, cls) {
+      var span = document.createElement("span");
+      if (cls) span.className = cls;
+      span.textContent = text;
+      serialOut.appendChild(span);
+      while (serialOut.childNodes.length > 400) serialOut.removeChild(serialOut.firstChild);
+      serialOut.scrollTop = serialOut.scrollHeight;
+    }
+    function flushSerial() {
+      if (!serialDirty) return;
+      serialDirty = false;
+      if (serialText.length > 60000) serialText = serialText.slice(-60000);
+      var span = document.createElement("span");
+      span.textContent = serialText;
+      serialText = "";
+      serialOut.appendChild(span);
+      while (serialOut.childNodes.length > 400) serialOut.removeChild(serialOut.firstChild);
+      serialOut.scrollTop = serialOut.scrollHeight;
+    }
+
+    function errText(e) {
+      if (e && (e.isParse || e.isRuntime)) return "line " + e.line + ": " + e.msg;
+      if (e && e.budget) return "step budget exceeded";
+      return String(e && e.message ? e.message : e);
+    }
+
+    function buildAndRun() {
+      var src = editor.value;
+      buildOut.innerHTML = "";
+      logBuild("Building (sim build — in-browser interpreter, sim HAL)…\n", "dim");
+      var prog;
+      try {
+        var pre = preprocess(src);
+        var toks = expandMacros(tokenize(pre.src), pre.macros);
+        var items = new Parser(toks).parseProgram();
+        prog = loadProgram(items);
+      } catch (e) {
+        logBuild("error: " + esc(errText(e)) + "\n", "err");
+        logBuild("Build failed — the previously running sketch was kept.\n", "dim");
+        setStatus("Build failed", "bad");
+        switchTab("build");
+        return false;
+      }
+      S.prog = prog;
+      logBuild("Build OK. Virtual device restarting.\n", "ok");
+      serialOut.innerHTML = "";
+      serialText = ""; serialDirty = false;
+      if (!S.powered) {
+        S.powered = true;
+        document.getElementById("pwrLed").classList.add("on");
+      }
+      boot();
+      setStatus("Running: " + EXAMPLES[currentExample].name, "ok");
+      return true;
+    }
+
+    function boot() {
+      if (!S.prog) return;
+      S.now = 0;
+      S.crashed = false;
+      S.pins = {};
+      dispReset();
+      PROG = S.prog;
+      stepCount = 0; stepLimit = 1000000;
+      try {
+        callUser(S.prog.funcs.setup, [], 0);
+      } catch (e) {
+        S.crashed = true;
+        if (e && e.budget) serialLog("SETUP HALTED: loop step budget exceeded in setup()\n", "err");
+        else serialLog("SETUP ERROR: " + errText(e) + "\n", "err");
+      } finally { PROG = null; }
+      flushSerial();
+    }
+
+    var loopRuns = 0, loopMsTotal = 0, lastLoopMs = 0;
+    function runLoopOnce() {
+      if (!S.prog || S.crashed) return;
+      PROG = S.prog;
+      stepCount = 0; stepLimit = 250000;
+      S.drawCalls = 0;
+      var t0 = performance.now();
+      try {
+        callUser(S.prog.funcs.loop, [], 0);
+      } catch (e) {
+        S.crashed = true;
+        if (e && e.budget) {
+          serialLog("HALTED: loop() exceeded the step budget (250k steps) — on hardware this sketch would block. Check for an endless loop.\n", "err");
+        } else {
+          serialLog("RUNTIME ERROR: " + errText(e) + "\n", "err");
+        }
+      } finally { PROG = null; }
+      lastLoopMs = performance.now() - t0;
+      loopMsTotal += lastLoopMs;
+      loopRuns++;
+      S.lastDrawCalls = S.drawCalls;
+    }
+
+    function applyViewTransform(c, W, H) {
+      // Maps framebuffer coordinates onto the screen canvas, given the
+      // panel rotation and whether the device is shown in portrait.
+      if (W > H) { // landscape screen 320x172
+        if (Disp.rot === 0) { c.translate(W, 0); c.rotate(Math.PI / 2); }
+        else if (Disp.rot === 2) { c.translate(0, H); c.rotate(-Math.PI / 2); }
+        else if (Disp.rot === 3) { c.translate(0, H); c.rotate(-Math.PI / 2); }
+      } else { // portrait screen 172x320
+        if (Disp.rot === 1) { c.translate(0, H); c.rotate(-Math.PI / 2); }
+        else if (Disp.rot === 2) { c.translate(W, H); c.rotate(Math.PI); }
+        else if (Disp.rot === 3) { c.translate(W, 0); c.rotate(Math.PI / 2); }
+      }
+    }
+
+    function computeDiff() {
+      var w = Disp.fb.width, h = Disp.fb.height, img;
+      try { img = Disp.fx.getImageData(0, 0, w, h); } catch (e) { return; }
+      overlayCanvas.width = w; overlayCanvas.height = h;
+      var octx = overlayCanvas.getContext("2d");
+      var oimg = octx.createImageData(w, h);
+      var od = oimg.data, cur = img.data, cnt = 0, i;
+      if (!prevFbData || prevFbData.width !== w || prevFbData.height !== h) {
+        cnt = w * h;
+        for (i = 0; i < od.length; i += 4) { od[i] = 255; od[i + 2] = 255; od[i + 3] = 120; }
+      } else {
+        var prev = prevFbData.data;
+        for (i = 0; i < cur.length; i += 4) {
+          if (cur[i] !== prev[i] || cur[i + 1] !== prev[i + 1] || cur[i + 2] !== prev[i + 2]) {
+            cnt++; od[i] = 255; od[i + 2] = 255; od[i + 3] = 170;
+          }
+        }
+      }
+      changedCount = cnt;
+      octx.putImageData(oimg, 0, 0);
+      prevFbData = img;
+      var el = document.getElementById("overlayReadout");
+      if (el) el.textContent = "Changed pixels last frame: " + cnt + " / " + (w * h);
+    }
+
+    function blit() {
+      var c = screenCtx, W = screenCanvas.width, H = screenCanvas.height;
+      c.fillStyle = "#000"; c.fillRect(0, 0, W, H);
+      if (!S.powered) return;
+      if (overlayOn) computeDiff();
+      c.save();
+      applyViewTransform(c, W, H);
+      c.drawImage(Disp.fb, 0, 0);
+      c.restore();
+      if (S.brightness < 100) {
+        c.fillStyle = "rgba(0,0,0," + (1 - S.brightness / 100).toFixed(3) + ")";
+        c.fillRect(0, 0, W, H);
+      }
+      if (overlayOn) {
+        c.save();
+        applyViewTransform(c, W, H);
+        c.drawImage(overlayCanvas, 0, 0);
+        c.restore();
+      }
+    }
+
+    var lastTs = 0, readoutTick = 0;
+    var perfOn = false, perfFrames = 0, perfWindowStart = 0, perfFps = 0;
+    function frame(ts) {
+      requestAnimationFrame(frame);
+      var dt = lastTs ? Math.min(100, ts - lastTs) : 16;
+      lastTs = ts;
+      updateBatteryModel(dt);
+      dispatchReplay();
+      if (S.powered && S.prog && !S.crashed) {
+        S.now += dt;
+        runLoopOnce();
+      }
+      blit();
+      flushSerial();
+      if (perfOn) {
+        perfFrames++;
+        if (!perfWindowStart) { perfWindowStart = ts; loopRuns = 0; loopMsTotal = 0; }
+        if (ts - perfWindowStart >= 1000) {
+          var secs = (ts - perfWindowStart) / 1000;
+          perfFps = Math.round(perfFrames / secs);
+          var loopsPerSec = Math.round(loopRuns / secs);
+          var avgLoop = loopRuns ? (loopMsTotal / loopRuns) : 0;
+          var el = document.getElementById("perfReadout");
+          if (el) el.innerHTML = "FPS <b>" + perfFps + "</b> · loops/s <b>" + loopsPerSec +
+            "</b> · loop <b>" + avgLoop.toFixed(2) + "</b> ms · draw calls <b>" + S.lastDrawCalls + "</b>";
+          perfFrames = 0; perfWindowStart = ts; loopRuns = 0; loopMsTotal = 0;
+        }
+      }
+      if (ts - readoutTick > 150) { readoutTick = ts; updateReadouts(); }
+    }
+
+    // Battery model: charging / drain move S.battery at the selected
+    // rate (% per minute). Runs even while powered off so a flat device
+    // can be charged back up; hitting 0% powers the device off.
+    var batAccum = 0;
+    function updateBatteryModel(dt) {
+      if (!S.charging && !S.drain) return;
+      var dir = S.charging ? 1 : -1;
+      batAccum += dir * S.drainRate * (dt / 60000);
+      if (Math.abs(batAccum) >= 0.05) {
+        var nb = Math.max(0, Math.min(100, S.battery + batAccum));
+        batAccum = 0;
+        if (nb !== S.battery) {
+          S.battery = nb;
+          syncBatteryUI();
+          if (nb <= 0 && S.powered) setPower(false);
+        }
+      }
+    }
+    function syncBatteryUI() {
+      var sl = document.getElementById("batSlider");
+      var out = document.getElementById("batOut");
+      if (sl) sl.value = Math.round(S.battery);
+      if (out) out.textContent = Math.round(S.battery) + "%";
+    }
+
+    // ================================================================
+    // UI wiring
+    // ================================================================
+    function switchTab(which) {
+      var tabs = document.querySelectorAll(".console-head .tab");
+      for (var i = 0; i < tabs.length; i++) {
+        tabs[i].classList.toggle("active", tabs[i].getAttribute("data-tab") === which);
+      }
+      buildOut.hidden = which !== "build";
+      serialOut.hidden = which !== "serial";
+    }
+    var tabBtns = document.querySelectorAll(".console-head .tab");
+    for (var ti = 0; ti < tabBtns.length; ti++) {
+      tabBtns[ti].addEventListener("click", function () { switchTab(this.getAttribute("data-tab")); });
+    }
+    document.getElementById("clearConsole").addEventListener("click", function () {
+      buildOut.innerHTML = ""; serialOut.innerHTML = ""; serialText = "";
+    });
+    document.getElementById("buildBtn").addEventListener("click", buildAndRun);
+
+    // ----- editor -----
+    function refreshGutter() {
+      var n = editor.value.split("\n").length;
+      var s = "";
+      for (var i = 1; i <= n; i++) s += i + "\n";
+      gutter.textContent = s;
+      gutter.scrollTop = editor.scrollTop;
+    }
+    editor.addEventListener("input", function () {
+      editedCopies[currentExample] = editor.value;
+      refreshGutter();
+    });
+    editor.addEventListener("scroll", function () { gutter.scrollTop = editor.scrollTop; });
+    editor.addEventListener("keydown", function (e) {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        var st = editor.selectionStart, en = editor.selectionEnd;
+        editor.setRangeText("  ", st, en, "end");
+        editor.dispatchEvent(new Event("input"));
+      }
+    });
+
+    var exampleSel = document.getElementById("exampleSel");
+    var sketchName = document.getElementById("sketchName");
+    function loadExample(id) {
+      currentExample = id;
+      editor.value = (id in editedCopies) ? editedCopies[id] : EXAMPLES[id].code;
+      sketchName.textContent = EXAMPLES[id].name;
+      refreshGutter();
+    }
+    exampleSel.addEventListener("change", function () {
+      loadExample(this.value);
+      buildAndRun();
+    });
+
+    // ----- device buttons -----
+    function setPower(on) {
+      if (on && S.battery <= 0) {
+        setStatus("Battery is flat — charge it or raise the Battery slider, then press Power", "bad");
+        return;
+      }
+      S.powered = on;
+      document.getElementById("pwrLed").classList.toggle("on", on);
+      if (on) boot();
+      else { blit(); }
+    }
+    document.getElementById("btnPower").addEventListener("click", function () { setPower(!S.powered); });
+    document.getElementById("btnReset").addEventListener("click", function () {
+      if (!S.powered) setPower(true); else boot();
+    });
+
+    function setHwButton(key, down) {
+      S.btn[key] = down;
+      var el = document.getElementById(key === "b1" ? "btnB1" : "btnB2");
+      if (el) el.classList.toggle("pressed", down);
+    }
+    function bindHwButton(id, key) {
+      var el = document.getElementById(id);
+      function dn(e) { e.preventDefault(); setHwButton(key, true); recEvent("button", { key: key, down: true }); }
+      function up() { if (S.btn[key]) recEvent("button", { key: key, down: false }); setHwButton(key, false); }
+      el.addEventListener("pointerdown", dn);
+      el.addEventListener("pointerup", up);
+      el.addEventListener("pointerleave", up);
+      el.addEventListener("pointercancel", up);
+    }
+    bindHwButton("btnB1", "b1");
+    bindHwButton("btnB2", "b2");
+
+    document.addEventListener("keydown", function (e) {
+      var a = document.activeElement;
+      if (a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT" || a.tagName === "SELECT")) return;
+      if (e.repeat) return;
+      var k = e.key.toLowerCase();
+      if (k === "z") { S.btn.b1 = true; document.getElementById("btnB1").classList.add("pressed"); }
+      if (k === "x") { S.btn.b2 = true; document.getElementById("btnB2").classList.add("pressed"); }
+    });
+    document.addEventListener("keyup", function (e) {
+      var k = e.key.toLowerCase();
+      if (k === "z") { S.btn.b1 = false; document.getElementById("btnB1").classList.remove("pressed"); }
+      if (k === "x") { S.btn.b2 = false; document.getElementById("btnB2").classList.remove("pressed"); }
+    });
+
+    // ----- touch on the screen -----
+    function pointerToLogical(e) {
+      // View coordinates are in screen-canvas pixels, so this mapping is
+      // independent of the zoom level (zoom only changes CSS size).
+      var r = screenCanvas.getBoundingClientRect();
+      var VW = screenCanvas.width, VH = screenCanvas.height;
+      var vx = (e.clientX - r.left) / r.width * VW;
+      var vy = (e.clientY - r.top) / r.height * VH;
+      var fbW = Disp.fb.width, fbH = Disp.fb.height;
+      var lx, ly;
+      if (VW > VH) { // landscape screen
+        if (Disp.rot === 0) { lx = vy; ly = fbH - vx; }
+        else if (Disp.rot === 2) { lx = fbW - vy; ly = vx; }
+        else if (Disp.rot === 3) { lx = vy; ly = fbH - vx; }
+        else { lx = vx; ly = vy; }
+      } else { // portrait screen
+        if (Disp.rot === 1) { lx = fbW - vy; ly = vx; }
+        else if (Disp.rot === 2) { lx = fbW - vx; ly = fbH - vy; }
+        else if (Disp.rot === 3) { lx = vy; ly = fbH - vx; }
+        else { lx = vx; ly = vy; }
+      }
+      lx = Math.max(0, Math.min(fbW - 1, Math.round(lx)));
+      ly = Math.max(0, Math.min(fbH - 1, Math.round(ly)));
+      return { x: lx, y: ly };
+    }
+    function logicalToView(x, y) {
+      // Inverse of pointerToLogical, used by input replay.
+      var VW = screenCanvas.width, VH = screenCanvas.height;
+      var fbW = Disp.fb.width, fbH = Disp.fb.height;
+      var vx, vy;
+      if (VW > VH) {
+        if (Disp.rot === 0) { vx = fbH - y; vy = x; }
+        else if (Disp.rot === 2) { vx = y; vy = fbW - x; }
+        else if (Disp.rot === 3) { vx = fbH - y; vy = x; }
+        else { vx = x; vy = y; }
+      } else {
+        if (Disp.rot === 1) { vx = y; vy = fbW - x; }
+        else if (Disp.rot === 2) { vx = fbW - x; vy = fbH - y; }
+        else if (Disp.rot === 3) { vx = fbH - y; vy = x; }
+        else { vx = x; vy = y; }
+      }
+      return { x: vx, y: vy };
+    }
+    function touchDownAt(x, y) {
+      S.touch.down = true;
+      S.touch.x = x; S.touch.y = y;
+      S.touch.startX = x; S.touch.startY = y;
+      S.touch.startT = performance.now();
+      S.touch.lastX = x; S.touch.lastY = y;
+    }
+    function touchMoveTo(x, y) {
+      S.touch.x = x; S.touch.y = y;
+      S.touch.lastX = x; S.touch.lastY = y;
+    }
+    function touchUp() {
+      if (!S.touch.down) return;
+      S.touch.down = false;
+      var dx = S.touch.x - S.touch.startX, dy = S.touch.y - S.touch.startY;
+      var adx = Math.abs(dx), ady = Math.abs(dy);
+      var dur = performance.now() - S.touch.startT;
+      if (Math.max(adx, ady) > 24 && dur < 800) {
+        S.touch.swipePending = true;
+        S.touch.swipeDirVal = adx > ady ? (dx > 0 ? 2 : 1) : (dy > 0 ? 4 : 3);
+      }
+    }
+    screenCanvas.addEventListener("pointerdown", function (e) {
+      e.preventDefault();
+      screenCanvas.setPointerCapture(e.pointerId);
+      var p = pointerToLogical(e);
+      touchDownAt(p.x, p.y);
+      recEvent("touchDown", { x: p.x, y: p.y });
+    });
+    screenCanvas.addEventListener("pointermove", function (e) {
+      if (!S.touch.down) return;
+      var p = pointerToLogical(e);
+      if (p.x === S.touch.x && p.y === S.touch.y) return;
+      touchMoveTo(p.x, p.y);
+      recEvent("touchMove", { x: p.x, y: p.y });
+    });
+    function pointerEnd(e) {
+      if (!S.touch.down) return;
+      recEvent("touchUp", { x: S.touch.x, y: S.touch.y });
+      touchUp();
+    }
+    screenCanvas.addEventListener("pointerup", pointerEnd);
+    screenCanvas.addEventListener("pointercancel", pointerEnd);
+
+    // ----- controls -----
+    var batSlider = document.getElementById("batSlider");
+    var batOut = document.getElementById("batOut");
+    var voltOut = document.getElementById("voltOut");
+    batSlider.addEventListener("input", function () {
+      S.battery = parseInt(this.value, 10);
+      batOut.textContent = S.battery + "%";
+      recEvent("battery", { v: S.battery });
+    });
+    var tiltX = document.getElementById("tiltX"), tiltY = document.getElementById("tiltY");
+    var tiltXOut = document.getElementById("tiltXOut"), tiltYOut = document.getElementById("tiltYOut");
+    var orbEl = document.getElementById("tiltOrb");
+    var orbKnob = document.getElementById("orbKnob");
+    var ORB_R = 59; // px of knob travel from centre = 1 g
+    function fmtTilt(g) {
+      var deg = Math.round(Math.asin(Math.max(-1, Math.min(1, g))) * 180 / Math.PI);
+      return g.toFixed(2) + " g (" + deg + "°)";
+    }
+    function setTilt(ax, ay, record) {
+      ax = Math.max(-1, Math.min(1, ax));
+      ay = Math.max(-1, Math.min(1, ay));
+      S.imu.ax = ax; S.imu.ay = ay;
+      tiltX.value = Math.round(ax * 100);
+      tiltY.value = Math.round(ay * 100);
+      tiltXOut.textContent = ax.toFixed(2) + " g";
+      tiltYOut.textContent = ay.toFixed(2) + " g";
+      document.getElementById("orbXOut").textContent = fmtTilt(ax);
+      document.getElementById("orbYOut").textContent = fmtTilt(ay);
+      orbKnob.style.left = (74 + ax * ORB_R) + "px";
+      orbKnob.style.top = (74 + ay * ORB_R) + "px";
+      if (record) recEvent("tilt", { ax: ax, ay: ay });
+    }
+    tiltX.addEventListener("input", function () { setTilt(parseInt(this.value, 10) / 100, S.imu.ay, true); });
+    tiltY.addEventListener("input", function () { setTilt(S.imu.ax, parseInt(this.value, 10) / 100, true); });
+    // ----- tilt orb drag -----
+    var orbDragging = false;
+    function orbFromEvent(e) {
+      var r = orbEl.getBoundingClientRect();
+      var dx = e.clientX - (r.left + r.width / 2);
+      var dy = e.clientY - (r.top + r.height / 2);
+      var max = r.width / 2 - 15;
+      var len = Math.sqrt(dx * dx + dy * dy);
+      if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+      setTilt(dx / max, dy / max, true);
+    }
+    orbEl.addEventListener("pointerdown", function (e) {
+      e.preventDefault();
+      orbDragging = true;
+      orbEl.setPointerCapture(e.pointerId);
+      orbFromEvent(e);
+    });
+    orbEl.addEventListener("pointermove", function (e) { if (orbDragging) orbFromEvent(e); });
+    orbEl.addEventListener("pointerup", function () { orbDragging = false; });
+    orbEl.addEventListener("pointercancel", function () { orbDragging = false; });
+    document.getElementById("levelBtn").addEventListener("click", function () { setTilt(0, 0, true); });
+    var brightSlider = document.getElementById("brightSlider");
+    var brightOut = document.getElementById("brightOut");
+    brightSlider.addEventListener("input", function () {
+      S.brightness = parseInt(this.value, 10);
+      brightOut.textContent = S.brightness + "%";
+      recEvent("brightness", { v: S.brightness });
+    });
+    function syncBrightnessUI() {
+      brightSlider.value = S.brightness;
+      brightOut.textContent = S.brightness + "%";
+    }
+    document.getElementById("shakeBtn").addEventListener("click", function () {
+      S.imu.shakeUntil = performance.now() + 700;
+      recEvent("shake", {});
+    });
+    var sdBtn = document.getElementById("sdBtn");
+    var sdList = document.getElementById("sdList");
+    function renderSdList() {
+      sdList.innerHTML = "";
+      if (!S.sdPresent) {
+        var li0 = document.createElement("li");
+        li0.textContent = "(card absent — the sketch sees no files; the set below is kept)";
+        sdList.appendChild(li0);
+      }
+      if (!SD_FILES.length) {
+        var liE = document.createElement("li");
+        liE.textContent = "(no files)";
+        sdList.appendChild(liE);
+      }
+      SD_FILES.forEach(function (f, idx) {
+        var li = document.createElement("li");
+        var n = document.createElement("span"); n.textContent = f.name;
+        var z = document.createElement("span"); z.className = "sz"; z.textContent = sdFileSize(f) + " B";
+        var acts = document.createElement("span"); acts.className = "sd-actions";
+        var eb = document.createElement("button"); eb.type = "button"; eb.textContent = "Edit";
+        eb.addEventListener("click", function () {
+          document.getElementById("sdName").value = f.name;
+          document.getElementById("sdContent").value = f.content != null ? f.content : "";
+        });
+        var db = document.createElement("button"); db.type = "button"; db.textContent = "Delete";
+        db.addEventListener("click", function () {
+          SD_FILES.splice(idx, 1);
+          renderSdList();
+        });
+        acts.appendChild(eb); acts.appendChild(db);
+        li.appendChild(n); li.appendChild(z); li.appendChild(acts);
+        sdList.appendChild(li);
+      });
+    }
+    sdBtn.addEventListener("click", function () {
+      S.sdPresent = !S.sdPresent;
+      sdBtn.textContent = "SD card: " + (S.sdPresent ? "Present" : "Absent");
+      renderSdList();
+    });
+    renderSdList();
+    // ----- writable SD form -----
+    document.getElementById("sdAddBtn").addEventListener("click", function () {
+      var name = document.getElementById("sdName").value.trim();
+      if (!name) { document.getElementById("sdName").focus(); return; }
+      if (name.charAt(0) !== "/") name = "/" + name;
+      var content = document.getElementById("sdContent").value;
+      var found = -1;
+      for (var i = 0; i < SD_FILES.length; i++) if (SD_FILES[i].name === name) found = i;
+      var entry = { name: name, size: content.length, content: content };
+      if (found >= 0) SD_FILES[found] = entry; else SD_FILES.push(entry);
+      renderSdList();
+    });
+    document.getElementById("sdNewBtn").addEventListener("click", function () {
+      document.getElementById("sdName").value = "";
+      document.getElementById("sdContent").value = "";
+    });
+    var sdUploadFile = document.getElementById("sdUploadFile");
+    document.getElementById("sdUploadBtn").addEventListener("click", function () { sdUploadFile.click(); });
+    sdUploadFile.addEventListener("change", function () {
+      var f = this.files && this.files[0];
+      this.value = "";
+      if (!f) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        var text = String(reader.result || "");
+        var name = "/" + f.name;
+        var found = -1;
+        for (var i = 0; i < SD_FILES.length; i++) if (SD_FILES[i].name === name) found = i;
+        // Text-looking uploads keep their content (readable via sdRead);
+        // anything else is stored by size only.
+        var isText = !/\.bin$/i.test(f.name) && text.indexOf("\uFFFD") < 0;
+        var entry = isText
+          ? { name: name, size: text.length, content: text }
+          : { name: name, size: f.size, content: null };
+        if (found >= 0) SD_FILES[found] = entry; else SD_FILES.push(entry);
+        renderSdList();
+      };
+      reader.readAsText(f);
+    });
+
+    // ================================================================
+    // New device-view + session features (zoom, rotation, screenshot,
+    // overlays, battery model, recording, sketch files)
+    // ================================================================
+    function downloadBlob(blob, filename) {
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    }
+
+    // ----- zoom -----
+    var deviceEl = document.getElementById("device");
+    var devCaption = document.getElementById("devCaption");
+    function applyZoom() {
+      if (S.portrait) deviceEl.style.width = (25.7 * S.zoom + 8) + "mm";
+      else deviceEl.style.width = (51.4 * S.zoom) + "mm";
+      deviceEl.style.maxWidth = "100%";
+      devCaption.textContent = "Board 51.4 × 26.4 mm shown at " + S.zoom.toFixed(1) + "× size. JD9853A panel, native 172×320 portrait, " +
+        (S.portrait ? "rotation 0 = 172×320 portrait" : "rotation 1 = 320×172 landscape") +
+        ", RGB565 with BGR order. Pointer on the screen = touch.";
+    }
+    document.getElementById("zoomSel").addEventListener("change", function () {
+      S.zoom = parseFloat(this.value);
+      applyZoom();
+    });
+
+    // ----- rotation toggle -----
+    document.getElementById("rotSel").addEventListener("change", function () {
+      S.portrait = this.value === "portrait";
+      screenCanvas.width = S.portrait ? 172 : 320;
+      screenCanvas.height = S.portrait ? 320 : 172;
+      screenCanvas.style.aspectRatio = S.portrait ? "172 / 320" : "320 / 172";
+      deviceEl.classList.toggle("portrait", S.portrait);
+      prevFbData = null;
+      applyZoom();
+      if (!S.powered) { S.powered = true; document.getElementById("pwrLed").classList.add("on"); }
+      boot(); // rotation is a setup-time property: restart the sketch
+      setStatus("Running: " + EXAMPLES[currentExample].name + (S.portrait ? " (portrait 172×320)" : " (landscape 320×172)"), "ok");
+    });
+
+    // ----- screenshot -----
+    document.getElementById("shotBtn").addEventListener("click", function () {
+      // Disp.fb is the true-resolution framebuffer (320x172 landscape,
+      // 172x320 portrait) regardless of the on-page zoom.
+      if (Disp.fb.toBlob) {
+        Disp.fb.toBlob(function (b) { if (b) downloadBlob(b, "xiao147-screenshot.png"); });
+      } else {
+        var a = document.createElement("a");
+        a.href = Disp.fb.toDataURL("image/png");
+        a.download = "xiao147-screenshot.png";
+        document.body.appendChild(a); a.click(); a.remove();
+      }
+    });
+
+    // ----- perf + changed-pixel overlays -----
+    var perfBtn = document.getElementById("perfBtn");
+    perfBtn.addEventListener("click", function () {
+      perfOn = !perfOn;
+      perfWindowStart = 0; perfFrames = 0;
+      document.getElementById("perfReadout").hidden = !perfOn;
+      perfBtn.classList.toggle("toggle-on", perfOn);
+      perfBtn.setAttribute("aria-pressed", perfOn ? "true" : "false");
+    });
+    var overlayBtn = document.getElementById("overlayBtn");
+    overlayBtn.addEventListener("click", function () {
+      overlayOn = !overlayOn;
+      prevFbData = null;
+      document.getElementById("overlayReadout").hidden = !overlayOn;
+      overlayBtn.classList.toggle("toggle-on", overlayOn);
+      overlayBtn.setAttribute("aria-pressed", overlayOn ? "true" : "false");
+    });
+
+    // ----- battery model -----
+    var chargeBtn = document.getElementById("chargeBtn");
+    chargeBtn.addEventListener("click", function () {
+      S.charging = !S.charging;
+      chargeBtn.textContent = "Charging: " + (S.charging ? "On" : "Off");
+      chargeBtn.classList.toggle("toggle-on", S.charging);
+      chargeBtn.setAttribute("aria-pressed", S.charging ? "true" : "false");
+      recEvent("charging", { on: S.charging });
+    });
+    var drainBtn = document.getElementById("drainBtn");
+    drainBtn.addEventListener("click", function () {
+      S.drain = !S.drain;
+      drainBtn.textContent = "Drain: " + (S.drain ? "On" : "Off");
+      drainBtn.classList.toggle("toggle-on", S.drain);
+      drainBtn.setAttribute("aria-pressed", S.drain ? "true" : "false");
+    });
+    document.getElementById("drainRate").addEventListener("change", function () {
+      S.drainRate = parseFloat(this.value);
+    });
+
+    // ----- input recording & replay -----
+    var REC = { recording: false, start: 0, events: [], replaying: false, replayStart: 0, replayIdx: 0 };
+    var recStatus = document.getElementById("recStatus");
+    var recBtn = document.getElementById("recBtn");
+    function updateRecStatus() {
+      if (REC.recording) recStatus.textContent = "Recording… " + REC.events.length + " events captured.";
+      else if (REC.replaying) recStatus.textContent = "Replaying " + REC.events.length + " events…";
+      else if (REC.events.length) recStatus.textContent = "Recorded " + REC.events.length + " events. Replay restarts the sketch and plays them back.";
+      else recStatus.textContent = "No recording. Record captures screen touch, B1/B2, orb tilts, and battery / brightness changes.";
+    }
+    function recEvent(type, data) {
+      if (!REC.recording) return;
+      var ev = { t: Math.round(performance.now() - REC.start), type: type };
+      for (var k in data) ev[k] = data[k];
+      REC.events.push(ev);
+      if (REC.events.length % 10 === 0) updateRecStatus();
+    }
+    function applyRecEvent(ev) {
+      switch (ev.type) {
+        case "touchDown": touchDownAt(ev.x, ev.y); break;
+        case "touchMove": if (S.touch.down) touchMoveTo(ev.x, ev.y); break;
+        case "touchUp": touchUp(); break;
+        case "button": setHwButton(ev.key, !!ev.down); break;
+        case "tilt": setTilt(ev.ax, ev.ay, false); break;
+        case "battery": S.battery = ev.v; syncBatteryUI(); break;
+        case "brightness": S.brightness = ev.v; syncBrightnessUI(); break;
+        case "charging":
+          S.charging = !!ev.on;
+          chargeBtn.textContent = "Charging: " + (S.charging ? "On" : "Off");
+          chargeBtn.classList.toggle("toggle-on", S.charging);
+          break;
+        case "shake": S.imu.shakeUntil = performance.now() + 700; break;
+      }
+    }
+    function dispatchReplay() {
+      if (!REC.replaying) return;
+      var el = performance.now() - REC.replayStart;
+      while (REC.replayIdx < REC.events.length && REC.events[REC.replayIdx].t <= el) {
+        applyRecEvent(REC.events[REC.replayIdx]);
+        REC.replayIdx++;
+      }
+      if (REC.replayIdx >= REC.events.length) {
+        REC.replaying = false;
+        // release anything the recording left held down
+        if (S.touch.down) touchUp();
+        setHwButton("b1", false); setHwButton("b2", false);
+        updateRecStatus();
+      }
+    }
+    recBtn.addEventListener("click", function () {
+      if (REC.recording) {
+        REC.recording = false;
+        recBtn.textContent = "Record";
+        recBtn.classList.remove("toggle-on");
+      } else {
+        REC.events = [];
+        REC.replaying = false;
+        REC.recording = true;
+        REC.start = performance.now();
+        recBtn.textContent = "Stop";
+        recBtn.classList.add("toggle-on");
+      }
+      updateRecStatus();
+    });
+    document.getElementById("replayBtn").addEventListener("click", function () {
+      if (!REC.events.length || REC.recording) return;
+      if (!S.powered) { S.powered = true; document.getElementById("pwrLed").classList.add("on"); }
+      boot(); // deterministic start: restart the sketch, then play inputs
+      REC.replaying = true;
+      REC.replayStart = performance.now();
+      REC.replayIdx = 0;
+      updateRecStatus();
+    });
+    document.getElementById("recClearBtn").addEventListener("click", function () {
+      REC.events = [];
+      REC.replaying = false;
+      REC.recording = false;
+      recBtn.textContent = "Record";
+      recBtn.classList.remove("toggle-on");
+      updateRecStatus();
+    });
+
+    // ----- sketch files: download / open / session library -----
+    document.getElementById("dlInoBtn").addEventListener("click", function () {
+      var name = document.getElementById("libName").value.trim() || EXAMPLES[currentExample].name;
+      var fname = name.replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "_") + ".ino";
+      downloadBlob(new Blob([editor.value], { type: "text/plain" }), fname || "sketch.ino");
+    });
+    var openInoFile = document.getElementById("openInoFile");
+    document.getElementById("openInoBtn").addEventListener("click", function () { openInoFile.click(); });
+    openInoFile.addEventListener("change", function () {
+      var f = this.files && this.files[0];
+      this.value = "";
+      if (!f) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        editor.value = String(reader.result || "");
+        editedCopies[currentExample] = editor.value;
+        sketchName.textContent = f.name;
+        refreshGutter();
+      };
+      reader.readAsText(f);
+    });
+    var sketchLib = {}; // name -> code, session only
+    var libList = document.getElementById("libList");
+    function renderLibList() {
+      libList.innerHTML = "";
+      Object.keys(sketchLib).forEach(function (name) {
+        var li = document.createElement("li");
+        var n = document.createElement("span"); n.className = "lib-name"; n.textContent = name;
+        var lb = document.createElement("button"); lb.type = "button"; lb.className = "small-btn"; lb.textContent = "Load";
+        lb.addEventListener("click", function () {
+          editor.value = sketchLib[name];
+          editedCopies[currentExample] = editor.value;
+          sketchName.textContent = name;
+          refreshGutter();
+        });
+        var db = document.createElement("button"); db.type = "button"; db.className = "small-btn"; db.textContent = "Delete";
+        db.addEventListener("click", function () { delete sketchLib[name]; renderLibList(); });
+        li.appendChild(n); li.appendChild(lb); li.appendChild(db);
+        libList.appendChild(li);
+      });
+    }
+    document.getElementById("libSaveBtn").addEventListener("click", function () {
+      var name = document.getElementById("libName").value.trim();
+      if (!name) { document.getElementById("libName").focus(); return; }
+      sketchLib[name] = editor.value;
+      renderLibList();
+    });
+
+    var touchOut = document.getElementById("touchOut");
+    function updateReadouts() {
+      voltOut.textContent = batteryVoltsCalc().toFixed(2) + " V";
+      if (S.touch.lastX < 0) { touchOut.textContent = "—"; return; }
+      var state = S.touch.down ? "holding" : "released";
+      touchOut.textContent = "x=" + S.touch.lastX + " y=" + S.touch.lastY + " (" + state + ")";
+    }
+    updateReadouts();
+
+    // ----- go -----
+    dispReset();
+    applyZoom();
+    setTilt(0, 0, false);
+    loadExample("hello");
+    buildAndRun();
+    requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>
