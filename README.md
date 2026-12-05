@@ -48,8 +48,13 @@ in, and long titles scroll gently after a pause. On the value pages
 position on a scrub track — sequential options sit on a tick strip with a
 sticky snap at each boundary — tapping the far left/right edge steps the
 value down/up, a large readout bubble follows your finger while scrubbing,
-and the sleep timeout applies only when you lift your finger. Every setting
-takes real effect in the sim.
+and the sleep timeout applies only when you lift your finger. The swipe
+gate is shown as a percent of the screen width rather than pixels. Labels
+are kept short so nothing overflows or overlaps on the 320x172 screen, and
+in the portrait device mode the player falls back to a simple stacked
+portrait screen (settings ask for landscape) instead of squeezing the
+landscape layout into the tall frame. Every setting takes real effect in
+the sim.
 
 It runs on HAL extensions added for it, all documented in the page's HAL
 Reference panel:
@@ -57,6 +62,11 @@ Reference panel:
 - Touch events: tap / release, touch start and delta, held time, a long-press
   call with a sketch-chosen threshold, and a configurable swipe gate
   (`setSwipeGate`, default 24px / 800ms — unchanged for existing sketches).
+  The gate applies to horizontal swipes only; vertical swipes always use the
+  built-in 24px, so menu paging is never gated. The editor can be minimised
+  with the "Minimise code" button in the Sketch header, and the device,
+  controls and info panels sit in one tight column beside it at any window
+  size.
 - Brightness and power: `setBrightness(1–100)`, display blank / wake, and a
   sleep timeout enforced by the host (the panel blanks after inactivity and
   wakes on touch or button).
@@ -84,15 +94,18 @@ exactly what is supported.
 
 ## Test status
 
-Verified with automated harnesses driving the page's real script: 41/41
+Verified with automated harnesses driving the page's real script: 52/52
 checks passed — all five examples build and run, and the Music Player checks
 cover the song roll, B2 next-track, hold play/pause, the track list jump,
 all nine settings pages, finger-position scrubbing (brightness, sleep,
-swipe gate, volume), edge-tap stepping, sleep applying on release, the
-play-mode page (shuffle toggle, repeat cycling), hold-to-flip, the
-end-of-pages bounce, settings closing, the host sleep-timeout panel, an
-interrupted roll landing two tracks on, and a probe sketch proving
-repeat-one wraps at the track end. The rotation mapping functions are
+swipe gate in percent, volume), edge-tap stepping, sleep applying on
+release, the play-mode page (shuffle toggle, repeat cycling), hold-to-flip,
+the end-of-pages bounce, settings closing, the host sleep-timeout panel,
+the swipe gate no longer gating vertical menu swipes (while horizontal
+swipes stay gated), the editor minimise button, the side-column layout,
+portrait-mode switching with a working portrait fallback (swipes, settings
+guard, track list), and a probe sketch proving repeat-one wraps at the
+track end. The rotation mapping functions are
 unchanged from the build whose dedicated suite passes 120/120 checks across
 all four panel rotations on both screen orientations (picture, touch
 mapping, and replay agreement) — it caught a real bug where rotation 3 on

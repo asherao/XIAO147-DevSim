@@ -61,22 +61,26 @@
         max-width: 1560px; margin: 0 auto;
         grid-template-columns: minmax(0, 1fr) minmax(340px, 460px);
         grid-template-areas:
-          "editor device"
-          "editor controls"
-          "editor info"
+          "editor side"
           "console console";
         align-items: start;
       }
       .editor-card { grid-area: editor; }
-      .device-card { grid-area: device; }
-      .controls-card { grid-area: controls; }
-      .info-col { grid-area: info; display: flex; flex-direction: column; gap: 12px; }
+      .side-col { grid-area: side; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+      .info-col { display: flex; flex-direction: column; gap: 12px; }
       .console-card { grid-area: console; }
       .card {
         background: var(--panel); border: 1px solid var(--line);
         border-radius: 8px; padding: 12px;
       }
       .card h2 { font-size: 13px; font-weight: 600; margin: 0 0 10px; color: var(--text); }
+      .editor-card.min .editor-wrap,
+      .editor-card.min .editor-tools,
+      .editor-card.min .form-row,
+      .editor-card.min .lib-list,
+      .editor-card.min .note-sm { display: none; }
+      .editor-card.min { padding-bottom: 4px; }
+      .card-head .min-btn { margin-left: auto; }
       .card-head {
         display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px;
       }
@@ -235,7 +239,7 @@
       @media (max-width: 920px) {
         .layout {
           grid-template-columns: minmax(0, 1fr);
-          grid-template-areas: "device" "controls" "editor" "console" "info";
+          grid-template-areas: "side" "editor" "console";
         }
         #code { height: 380px; }
         .device { width: min(102.8mm, 100%); }
@@ -262,6 +266,7 @@
         <div class="card-head">
           <h2>Sketch</h2>
           <span class="sub" id="sketchName">Hello XIAO</span>
+          <button id="minCodeBtn" type="button" class="small-btn min-btn" aria-expanded="true">Minimise code</button>
         </div>
         <div class="editor-wrap">
           <div id="gutter" aria-hidden="true">1</div>
@@ -280,6 +285,7 @@
         <p class="note-sm">Library and edits are kept for this session only — a page reload resets them (this page cannot use durable storage).</p>
       </section>
 
+      <div class="side-col">
       <section class="card device-card">
         <div class="device-zone">
           <div class="device-tools">
@@ -456,7 +462,7 @@
             <h3>Input</h3>
             <div class="fn-list">touched() · touchX() · touchY() · swiped() · swipeDir() — 0 none, 1 left, 2 right, 3 up, 4 down · buttonB1() · buttonB2()</div>
             <h3>Touch — extended</h3>
-            <div class="fn-list">tapped() — true once when a short, near-stationary press is released · released() — true once on any release · touchStartX() · touchStartY() — where the current/last press began · touchDeltaX() · touchDeltaY() — current position minus start · touchHeldMs() (alias heldTime()) — how long the current press has been held, 0 when not touching · longPress(ms) — true exactly once per press, at the moment the hold reaches ms · setSwipeGate(px) · getSwipeGate() — the distance a swipe must cross to register (default 24 px, window 800 ms)</div>
+            <div class="fn-list">tapped() — true once when a short, near-stationary press is released · released() — true once on any release · touchStartX() · touchStartY() — where the current/last press began · touchDeltaX() · touchDeltaY() — current position minus start · touchHeldMs() (alias heldTime()) — how long the current press has been held, 0 when not touching · longPress(ms) — true exactly once per press, at the moment the hold reaches ms · setSwipeGate(px) · getSwipeGate() — the distance a HORIZONTAL swipe must cross to register (default 24 px, window 800 ms); vertical swipes always use the built-in 24 px, so menu paging is never gated</div>
             <h3>Brightness &amp; display power</h3>
             <div class="fn-list">setBrightness(v) — 1–100, drives the host Brightness slider/dimmer · getBrightness() · displayBlank() — blank the panel now · displayWake() — wake it · displayBlanked() — true while blanked · setSleepTimeout(ms) — host blanks the panel after ms of no touch/button activity (0 = never) and wakes it on the next touch or button press · getSleepTimeout() · sleepRemainingMs() — ms left until blanking (−1 when sleep is off)</div>
             <h3>Bluetooth — simulated</h3>
@@ -500,6 +506,7 @@
             <p>This panel is information only — nothing on this page flashes hardware.</p>
           </div>
         </details>
+      </div>
       </div>
 
       <section class="card console-card">
@@ -2059,7 +2066,7 @@
       music: {
         name: "Music Player",
         code: [
-          "// Music Player v3 \u2014 XIAO 1.47\" 320x172 (simulated media + BT)",
+          "// Music Player v4 \u2014 XIAO 1.47\" 320x172 (simulated media + BT)",
           "// Main: swipe L next, R prev/restart (>3s), hold play/pause,",
           "//       swipe down = track list, B1 = settings, B2 = next.",
           "// Settings: one page per option, swipe up/down to change page.",
@@ -2092,7 +2099,8 @@
           "String sleepLbl[7] = {\"Off\", \"5 sec\", \"30 sec\", \"1 min\", \"5 min\", \"30 min\", \"1 hr\"};",
           "int sleepIdx = 0;",
           "int scrubSleepIdx = 0;",
-          "int gate = 24;",
+          "int gatePct = 8;   // swipe gate, as % of screen width",
+          "int gatePx() { return gatePct * 320 / 100; }",
           "int pauseVals[6] = {200, 500, 1000, 1500, 2000, 3000};",
           "String pauseLbl[6] = {\"200 ms\", \"500 ms\", \"1 sec\", \"1.5 sec\", \"2 sec\", \"3 sec\"};",
           "int pauseIdx = 1;",
@@ -2135,6 +2143,8 @@
           "int lastScroll = 0;",
           "",
           "int artPal[6] = {63488, 64800, 65504, 2016, 2047, 64847};",
+          "int lastDurSec = -1;",
+          "bool portraitMode = false;",
           "int lastPosW = -1;",
           "int lastPosSec = -1;",
           "int lastChipSec = -2;",
@@ -2220,6 +2230,10 @@
           "}",
           "",
           "void startSongRoll(int dir) {",
+          "  if (portraitMode) {",
+          "    sActive = false;",
+          "    return;",
+          "  }",
           "  int cur = SONG_PX;",
           "  if (sActive) {",
           "    int o = songOff();",
@@ -2335,7 +2349,7 @@
           "  display.setTextSize(1);",
           "  display.setTextColor(30000);",
           "  display.setCursor(10, 162);",
-          "  display.print(\"L next  R prev  hold=pause  dn=list  B1 menu  B2 next\");",
+          "  display.print(\"L nxt  R prv  hold=pause  dn=list  B1 menu  B2 nxt\");",
           "}",
           "",
           "void drawProgress(bool force) {",
@@ -2345,7 +2359,7 @@
           "  if (durMs > 0) w = posMs * 292 / durMs;",
           "  if (w > 292) w = 292;",
           "  int sec = posMs / 1000;",
-          "  if (!force && w == lastPosW && sec == lastPosSec) return;",
+          "  if (!force && w == lastPosW && sec == lastPosSec && mediaDuration() == lastDurSec) return;",
           "  display.fillRect(10, 110, 300, 26, 0);",
           "  display.drawRect(10, 110, 300, 8, 30000);",
           "  if (w > 0) display.fillRect(11, 111, w, 6, 2047);",
@@ -2355,6 +2369,7 @@
           "  display.print(fmtTime(sec) + \" / \" + fmtTime(mediaDuration()));",
           "  lastPosW = w;",
           "  lastPosSec = sec;",
+          "  lastDurSec = mediaDuration();",
           "}",
           "",
           "void drawMainFull() {",
@@ -2373,7 +2388,121 @@
           "  drawHints();",
           "}",
           "",
+          "void drawPortraitMain(bool full) {",
+          "  if (full) display.fillScreen(0);",
+          "  display.fillRect(0, 0, 172, 30, 0);",
+          "  display.setTextSize(1);",
+          "  display.setTextColor(40000);",
+          "  display.setCursor(8, 6);",
+          "  display.print(\"MUSIC\");",
+          "  display.setTextColor(65535);",
+          "  String bt = \"BT off\";",
+          "  if (btPairing()) bt = \"BT pairing \" + btPairingRemaining();",
+          "  else if (btConnected()) bt = btPairedName();",
+          "  display.setCursor(172 - bt.length() * 6 - 6, 6);",
+          "  display.print(bt);",
+          "  if (sleepIdx > 0) {",
+          "    int rem = sleepRemainingMs();",
+          "    if (rem >= 0) {",
+          "      String c = \"Zz \" + fmtTime(rem / 1000);",
+          "      display.setCursor(172 - c.length() * 6 - 6, 18);",
+          "      display.print(c);",
+          "    }",
+          "  }",
+          "  display.fillRect(0, 32, 172, 150, 0);",
+          "  drawArt(59, 36, curTitle, curArtist);",
+          "  display.setTextColor(65535);",
+          "  display.setTextSize(2);",
+          "  display.setCursor(8, 100);",
+          "  display.print(curTitle);",
+          "  int lines = (curTitle.length() * 12 + 163) / 164;",
+          "  if (lines < 1) lines = 1;",
+          "  if (lines > 2) lines = 2;",
+          "  int ay = 108 + lines * 20;",
+          "  display.setTextSize(1);",
+          "  display.setCursor(8, ay);",
+          "  display.print(curArtist);",
+          "  display.setCursor(8, ay + 12);",
+          "  display.print(curAlbum);",
+          "  if (curPlaying) {",
+          "    display.fillRect(8, ay + 26, 6, 9, 2016);",
+          "    display.fillRect(18, ay + 26, 6, 9, 2016);",
+          "  } else {",
+          "    drawPlayTri(8, ay + 26);",
+          "  }",
+          "  int durMs = mediaDuration() * 1000;",
+          "  int posMs = mediaPositionMs();",
+          "  int w = 0;",
+          "  if (durMs > 0) w = posMs * 156 / durMs;",
+          "  if (w > 156) w = 156;",
+          "  display.fillRect(8, ay + 44, 156, 22, 0);",
+          "  display.drawRect(8, ay + 44, 156, 7, 30000);",
+          "  if (w > 0) display.fillRect(9, ay + 45, w, 5, 2047);",
+          "  display.setTextSize(1);",
+          "  display.setTextColor(65535);",
+          "  display.setCursor(8, ay + 56);",
+          "  display.print(fmtTime(posMs / 1000) + \" / \" + fmtTime(mediaDuration()));",
+          "  if (full) {",
+          "    display.setTextColor(30000);",
+          "    display.setCursor(8, 268);",
+          "    if (shuffleOn) display.print(\"Next: shuffle\");",
+          "    else display.print(\"Next: \" + mediaNextTitle());",
+          "    display.setCursor(8, 292);",
+          "    display.print(\"Swipe song - hold pause\");",
+          "    display.setCursor(8, 304);",
+          "    display.print(\"Down list - B1 menu\");",
+          "  }",
+          "}",
+          "",
+          "void drawSettingsP() {",
+          "  display.fillScreen(0);",
+          "  display.setTextSize(1);",
+          "  display.setTextColor(40000);",
+          "  display.setCursor(8, 8);",
+          "  display.print(\"SETTINGS\");",
+          "  display.setTextColor(65535);",
+          "  display.setTextSize(2);",
+          "  display.setCursor(8, 60);",
+          "  display.print(\"Rotate to\");",
+          "  display.setCursor(8, 82);",
+          "  display.print(\"landscape\");",
+          "  display.setTextSize(1);",
+          "  display.setTextColor(30000);",
+          "  display.setCursor(8, 120);",
+          "  display.print(\"Settings need the wide screen.\");",
+          "  display.setCursor(8, 140);",
+          "  display.print(\"B1 to go back.\");",
+          "}",
+          "",
+          "void drawListP() {",
+          "  display.fillScreen(0);",
+          "  display.setTextSize(1);",
+          "  display.setTextColor(40000);",
+          "  display.setCursor(8, 8);",
+          "  display.print(\"TRACKS - tap to play\");",
+          "  int n = mediaTrackCount();",
+          "  int cur = mediaTrackIndex();",
+          "  int i = 0;",
+          "  while (i < n) {",
+          "    int y = 30 + i * 26;",
+          "    if (i == cur) display.fillRect(4, y - 3, 164, 20, 8000);",
+          "    display.setTextSize(1);",
+          "    display.setTextColor(65535);",
+          "    display.setCursor(10, y);",
+          "    if (i == cur) display.print(\"> \");",
+          "    display.print(mediaTitleAt(i));",
+          "    i = i + 1;",
+          "  }",
+          "  display.setTextColor(30000);",
+          "  display.setCursor(8, 150);",
+          "  display.print(\"B1 back\");",
+          "}",
+          "",
           "void drawList() {",
+          "  if (portraitMode) {",
+          "    drawListP();",
+          "    return;",
+          "  }",
           "  display.fillScreen(0);",
           "  display.setTextSize(1);",
           "  display.setTextColor(40000);",
@@ -2469,7 +2598,7 @@
           "    display.setTextColor(30000);",
           "    display.setCursor(16, y + 58);",
           "    if (btConnected()) display.print(\"Hold to disconnect\");",
-          "    else display.print(\"Hold to pair - broadcasts 30 sec\");",
+          "    else display.print(\"Hold to pair (30s)\");",
           "    drawHoldBar(y + 74, 800);",
           "  }",
           "  if (p == 1) {",
@@ -2481,7 +2610,7 @@
           "    display.setTextSize(1);",
           "    display.setTextColor(30000);",
           "    display.setCursor(16, y + 90);",
-          "    display.print(\"Drag to set - tap far edges to step\");",
+          "    display.print(\"Drag to set - edges step\");",
           "  }",
           "  if (p == 2) {",
           "    int disp = sleepIdx;",
@@ -2494,22 +2623,22 @@
           "    display.setTextSize(1);",
           "    display.setTextColor(30000);",
           "    display.setCursor(16, y + 92);",
-          "    display.print(\"Drag across the ticks - applies on release\");",
+          "    display.print(\"Drag - applies on release\");",
           "  }",
           "  if (p == 3) {",
           "    int cx = 160;",
-          "    int half = gate;",
+          "    int half = gatePx();",
           "    display.drawRect(cx - half - 6, y + 14, 6, 46, 65535);",
           "    display.drawRect(cx + half, y + 14, 6, 46, 65535);",
           "    display.setTextSize(2);",
           "    display.setTextColor(65535);",
           "    display.setCursor(16, y + 66);",
-          "    display.print(gate + \" px\");",
-          "    drawTrackBar(y + 92, gate - 8, 72);",
+          "    display.print(gatePct + \"% of screen\");",
+          "    drawTrackBar(y + 92, gatePct - 2, 23);",
           "    display.setTextSize(1);",
           "    display.setTextColor(30000);",
           "    display.setCursor(16, y + 110);",
-          "    display.print(\"A swipe must cross this gap\");",
+          "    display.print(\"Finger must cross the gap\");",
           "  }",
           "  if (p == 4) {",
           "    int disp = pauseIdx;",
@@ -2522,7 +2651,7 @@
           "    display.setTextSize(1);",
           "    display.setTextColor(30000);",
           "    display.setCursor(16, y + 92);",
-          "    display.print(\"Hold this long on a song to pause\");",
+          "    display.print(\"How long to hold to pause\");",
           "  }",
           "  if (p == 5) {",
           "    display.setTextSize(3);",
@@ -2533,7 +2662,7 @@
           "    display.setTextSize(1);",
           "    display.setTextColor(30000);",
           "    display.setCursor(16, y + 90);",
-          "    display.print(\"Drag to set - tap far edges to step\");",
+          "    display.print(\"Drag to set - edges step\");",
           "  }",
           "  if (p == 6) {",
           "    display.setTextSize(2);",
@@ -2583,7 +2712,7 @@
           "String scrubValueText() {",
           "  if (page == 1) return \"\" + bright;",
           "  if (page == 2) return sleepLbl[scrubSleepIdx];",
-          "  if (page == 3) return gate + \" px\";",
+          "  if (page == 3) return gatePct + \"%\";",
           "  if (page == 4) return pauseLbl[scrubPauseIdx];",
           "  if (page == 5) return \"\" + volume;",
           "  return \"\";",
@@ -2690,11 +2819,11 @@
           "    }",
           "  }",
           "  if (page == 3) {",
-          "    int v = 8 + rel * 72 / TRACK_W;",
-          "    if (v != gate) {",
-          "      gate = v;",
-          "      setSwipeGate(v);",
-          "      Serial.println(\"gate \" + v + \" px\");",
+          "    int v = 2 + rel * 23 / TRACK_W;",
+          "    if (v != gatePct) {",
+          "      gatePct = v;",
+          "      setSwipeGate(gatePx());",
+          "      Serial.println(\"gate \" + v + \" %\");",
           "      settingsDirty = true;",
           "    }",
           "  }",
@@ -2748,11 +2877,11 @@
           "    Serial.println(\"vol \" + volume);",
           "  }",
           "  if (page == 3) {",
-          "    gate = gate + d * 2;",
-          "    if (gate < 8) gate = 8;",
-          "    if (gate > 80) gate = 80;",
-          "    setSwipeGate(gate);",
-          "    Serial.println(\"gate \" + gate + \" px\");",
+          "    gatePct = gatePct + d;",
+          "    if (gatePct < 2) gatePct = 2;",
+          "    if (gatePct > 25) gatePct = 25;",
+          "    setSwipeGate(gatePx());",
+          "    Serial.println(\"gate \" + gatePct + \" %\");",
           "  }",
           "  if (page == 2) {",
           "    sleepIdx = sleepIdx + d;",
@@ -2796,6 +2925,7 @@
           "void listTap() {",
           "  int y = touchY();",
           "  int row = (y - 32) / 32;",
+          "  if (portraitMode) row = (y - 27) / 26;",
           "  if (row < 0) return;",
           "  if (row > mediaTrackCount() - 1) return;",
           "  if (row == mediaTrackIndex()) {",
@@ -2813,11 +2943,12 @@
           "",
           "void setup() {",
           "  display.setRotation(1);",
+          "  portraitMode = display.width() < display.height();",
           "  display.fillScreen(0);",
           "  btBegin(\"XIAO147\");",
           "  bright = getBrightness();",
           "  volume = mediaVolume();",
-          "  gate = getSwipeGate();",
+          "  setSwipeGate(gatePx());",
           "  setSleepTimeout(0);",
           "  lastIdx = mediaTrackIndex();",
           "  snapshotCur();",
@@ -2825,7 +2956,7 @@
           "  if (scrollMaxV < 0) scrollMaxV = 0;",
           "  infoT0 = millis();",
           "  mainFull = true;",
-          "  Serial.println(\"Music Player v3\");",
+          "  Serial.println(\"Music Player v4\");",
           "}",
           "",
           "void loop() {",
@@ -2975,7 +3106,7 @@
           "        else stepValue(-1);",
           "      }",
           "    }",
-          "    if ((page == 0 || page == 7) && !pActive) {",
+          "    if ((page == 0 || page == 7) && !pActive && !portraitMode) {",
           "      if (tch) {",
           "        if (pageHoldStart == 0) pageHoldStart = now;",
           "        int need = 800;",
@@ -3014,7 +3145,25 @@
           "  }",
           "",
           "  // ---- drawing ----",
-          "  if (state == 0) {",
+          "  if (state == 0 && portraitMode) {",
+          "    int ps = mediaPositionMs() / 1000;",
+          "    bool btChP = btConnected() != lastBtConn || btPairing() != lastPairing || btPairingRemaining() != lastPairRem;",
+          "    if (mainFull) {",
+          "      drawPortraitMain(true);",
+          "      mainFull = false;",
+          "      lastPosSec = ps;",
+          "      lastBtConn = btConnected();",
+          "      lastPairing = btPairing();",
+          "      lastPairRem = btPairingRemaining();",
+          "    } else if (infoDirty || ps != lastPosSec || btChP) {",
+          "      drawPortraitMain(false);",
+          "      infoDirty = false;",
+          "      lastPosSec = ps;",
+          "      lastBtConn = btConnected();",
+          "      lastPairing = btPairing();",
+          "      lastPairRem = btPairingRemaining();",
+          "    }",
+          "  } else if (state == 0) {",
           "    if (mainFull) {",
           "      drawMainFull();",
           "      mainFull = false;",
@@ -3059,6 +3208,11 @@
           "        nextDirty = false;",
           "      }",
           "      drawProgress(false);",
+          "    }",
+          "  } else if (state == 1 && portraitMode) {",
+          "    if (settingsDirty) {",
+          "      drawSettingsP();",
+          "      settingsDirty = false;",
           "    }",
           "  } else if (state == 1) {",
           "    if (mActive || pActive || bActive || settingsDirty || tchActive || page == 0 || page == 7) {",
@@ -3330,6 +3484,12 @@
       buildOut.innerHTML = ""; serialOut.innerHTML = ""; serialText = "";
     });
     document.getElementById("buildBtn").addEventListener("click", buildAndRun);
+    document.getElementById("minCodeBtn").addEventListener("click", function () {
+      var card = document.querySelector(".editor-card");
+      var min = card.classList.toggle("min");
+      this.textContent = min ? "Expand code" : "Minimise code";
+      this.setAttribute("aria-expanded", min ? "false" : "true");
+    });
 
     // ----- editor -----
     function refreshGutter() {
@@ -3479,7 +3639,8 @@
       var dx = S.touch.x - S.touch.startX, dy = S.touch.y - S.touch.startY;
       var adx = Math.abs(dx), ady = Math.abs(dy);
       var dur = performance.now() - S.touch.startT;
-      if (Math.max(adx, ady) > S.swipeGate && dur < 800) {
+      var gate = adx > ady ? S.swipeGate : 24; // the swipe gate applies to horizontal swipes only; vertical swipes keep the built-in 24px
+      if (Math.max(adx, ady) > gate && dur < 800) {
         S.touch.swipePending = true;
         S.touch.swipeDirVal = adx > ady ? (dx > 0 ? 2 : 1) : (dy > 0 ? 4 : 3);
       } else if (dur < 350) {
