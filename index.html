@@ -204,12 +204,12 @@
       .toggle-on { background: var(--accent) !important; border-color: var(--accent) !important; color: var(--accent-text) !important; font-weight: 600; }
       /* tilt orb */
       .orb-wrap { display: flex; gap: 14px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
-      .orb { position: relative; width: 148px; height: 148px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #1d2023 0%, #101215 70%); border: 1px solid #33373c; touch-action: none; cursor: grab; flex: 0 0 auto; }
+      .orb { position: relative; width: 148px; height: 148px; border-radius: 10px; background: linear-gradient(135deg, #1d2023 0%, #101215 70%); border: 1px solid #33373c; touch-action: none; cursor: grab; flex: 0 0 auto; }
       .orb:active { cursor: grabbing; }
       .orb::before, .orb::after { content: ""; position: absolute; background: #26292e; }
       .orb::before { left: 50%; top: 6px; bottom: 6px; width: 1px; }
       .orb::after { top: 50%; left: 6px; right: 6px; height: 1px; }
-      .orb-ring { position: absolute; inset: 24px; border: 1px solid #26292e; border-radius: 50%; pointer-events: none; }
+      .orb-ring { position: absolute; inset: 15px; border: 1px solid #26292e; border-radius: 4px; pointer-events: none; }
       .orb-knob { position: absolute; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); border: 2px solid #10130a; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; box-shadow: 0 1px 5px rgba(0,0,0,.5); }
       .orb-info { font-family: var(--mono); font-size: 12.5px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
       .orb-info b { color: var(--text); font-weight: 500; }
@@ -358,6 +358,19 @@
           <input type="range" id="tiltY" min="-100" max="100" step="1" value="0" />
           <output id="tiltYOut">0.00 g</output>
         </div>
+        <div class="subhead">Tilt pad — drag to tilt</div>
+        <div class="orb-wrap">
+          <div class="orb" id="tiltOrb" role="application" aria-label="Tilt orb: drag to set IMU tilt">
+            <div class="orb-ring"></div>
+            <div class="orb-knob" id="orbKnob"></div>
+          </div>
+          <div class="orb-info">
+            <span>Tilt X: <b id="orbXOut">0.00 g (0°)</b></span>
+            <span>Tilt Y: <b id="orbYOut">0.00 g (0°)</b></span>
+            <span><button id="levelBtn" type="button" class="small-btn">Level / Centre</button></span>
+          </div>
+        </div>
+
         <div class="ctl-row">
           <label for="brightSlider">Brightness</label>
           <input type="range" id="brightSlider" min="1" max="100" step="1" value="100" />
@@ -384,19 +397,6 @@
           <button id="medStopBtn" type="button">Stop</button>
         </div>
         <p class="note-sm">Simulated playback only: the position advances while playing, but no audio is decoded or played.</p>
-
-        <div class="subhead">Tilt orb — drag to tilt</div>
-        <div class="orb-wrap">
-          <div class="orb" id="tiltOrb" role="application" aria-label="Tilt orb: drag to set IMU tilt">
-            <div class="orb-ring"></div>
-            <div class="orb-knob" id="orbKnob"></div>
-          </div>
-          <div class="orb-info">
-            <span>Tilt X: <b id="orbXOut">0.00 g (0°)</b></span>
-            <span>Tilt Y: <b id="orbYOut">0.00 g (0°)</b></span>
-            <span><button id="levelBtn" type="button" class="small-btn">Level / Centre</button></span>
-          </div>
-        </div>
 
         <div class="subhead">Battery model</div>
         <div class="ctl-buttons">
@@ -2066,7 +2066,7 @@
       music: {
         name: "Music Player",
         code: [
-          "// Music Player v4 \u2014 XIAO 1.47\" 320x172 (simulated media + BT)",
+          "// Music Player v5 \u2014 XIAO 1.47\" 320x172 (simulated media + BT)",
           "// Main: swipe L next, R prev/restart (>3s), hold play/pause,",
           "//       swipe down = track list, B1 = settings, B2 = next.",
           "// Settings: one page per option, swipe up/down to change page.",
@@ -2084,7 +2084,7 @@
           "#define TRACK_X 14        // scrub track left edge",
           "#define TRACK_W 292       // scrub track width",
           "#define STICK_PX 9        // sticky snap: px past a boundary before an option changes",
-          "#define PAGE_COUNT 9",
+          "#define PAGE_COUNT 10",
           "",
           "int state = 0;            // 0 main, 1 settings, 2 track list",
           "int page = 0;             // settings page 0..8",
@@ -2106,6 +2106,9 @@
           "int pauseIdx = 1;",
           "int scrubPauseIdx = 1;",
           "bool flipped = false;",
+          "bool locked = false;",
+          "int lockHoldStart = 0;",
+          "int shakeLast = 0;",
           "bool shuffleOn = false;",
           "int repeatMode = 0;",
           "",
@@ -2333,6 +2336,12 @@
           "  else if (btConnected()) bt = btPairedName();",
           "  display.setCursor(320 - bt.length() * 6 - 8, 6);",
           "  display.print(bt);",
+          "  if (locked) {",
+          "    display.setTextSize(1);",
+          "    display.setTextColor(65535);",
+          "    display.setCursor(10, 20);",
+          "    display.print(\"LOCKED\");",
+          "  }",
           "  drawChip();",
           "}",
           "",
@@ -2408,6 +2417,12 @@
           "      display.setCursor(172 - c.length() * 6 - 6, 18);",
           "      display.print(c);",
           "    }",
+          "  }",
+          "  if (locked) {",
+          "    display.setTextSize(1);",
+          "    display.setTextColor(65535);",
+          "    display.setCursor(8, 18);",
+          "    display.print(\"LOCKED\");",
           "  }",
           "  display.fillRect(0, 32, 172, 150, 0);",
           "  drawArt(59, 36, curTitle, curArtist);",
@@ -2554,7 +2569,8 @@
           "  if (page == 5) return \"Volume\";",
           "  if (page == 6) return \"Play mode\";",
           "  if (page == 7) return \"Flip\";",
-          "  return \"Gestures\";",
+          "  if (page == 8) return \"Gestures\";",
+          "  return \"Lock\";",
           "}",
           "",
           "bool isScrubPage(int p) {",
@@ -2606,6 +2622,7 @@
           "  if (p == 6) display.print(\"Play mode\");",
           "  if (p == 7) display.print(\"Flip\");",
           "  if (p == 8) display.print(\"Gestures\");",
+          "  if (p == 9) display.print(\"Lock\");",
           "  display.setTextSize(1);",
           "  display.setTextColor(30000);",
           "",
@@ -2715,6 +2732,18 @@
           "    display.print(\"Hold to flip the display\");",
           "    drawHoldBar(y + 74, 900);",
           "  }",
+          "  if (p == 9) {",
+          "    display.setTextSize(2);",
+          "    display.setTextColor(65535);",
+          "    display.setCursor(16, y + 30);",
+          "    if (locked) display.print(\"Touch locked\");",
+          "    else display.print(\"Touch unlocked\");",
+          "    display.setTextSize(1);",
+          "    display.setTextColor(30000);",
+          "    display.setCursor(16, y + 58);",
+          "    display.print(\"Hold screen 3 sec to lock\");",
+          "    drawHoldBar(y + 74, 3000);",
+          "  }",
           "  if (p == 8) {",
           "    display.setTextColor(65535);",
           "    int gy = y + 4;",
@@ -2722,12 +2751,13 @@
           "    display.setCursor(16, gy + 12); display.print(\"SWIPE RIGHT  prev / restart (>3s)\");",
           "    display.setCursor(16, gy + 24); display.print(\"HOLD         play / pause\");",
           "    display.setCursor(16, gy + 36); display.print(\"SWIPE DOWN   track list\");",
-          "    display.setCursor(16, gy + 48); display.print(\"B1           settings    B2  next\");",
+          "    display.setCursor(16, gy + 48); display.print(\"B1 settings  B2 next / scroll\");",
           "    display.setCursor(16, gy + 66); display.print(\"IN SETTINGS\");",
           "    display.setCursor(16, gy + 78); display.print(\"SWIPE UP/DN  change page\");",
           "    display.setCursor(16, gy + 90); display.print(\"DRAG         set value by finger\");",
           "    display.setCursor(16, gy + 102); display.print(\"TAP EDGES    step down / up\");",
           "    display.setCursor(16, gy + 114); display.print(\"HOLD         pair (BT) / flip\");",
+          "    display.setCursor(16, gy + 126); display.print(\"HOLD 3 SEC   lock touch\");",
           "  }",
           "}",
           "",
@@ -2978,7 +3008,7 @@
           "  if (scrollMaxV < 0) scrollMaxV = 0;",
           "  infoT0 = millis();",
           "  mainFull = true;",
-          "  Serial.println(\"Music Player v4\");",
+          "  Serial.println(\"Music Player v5\");",
           "}",
           "",
           "void loop() {",
@@ -3037,6 +3067,11 @@
           "    pendingDir = 1;",
           "    mediaNext();",
           "  }",
+          "  if (b2 && !b2Prev && state == 1) {",
+          "    int np = page + 1;",
+          "    if (np >= PAGE_COUNT) np = 0;",
+          "    goPage(np, 1);",
+          "  }",
           "  b1Prev = b1;",
           "  b2Prev = b2;",
           "",
@@ -3075,8 +3110,36 @@
           "  }",
           "  wasTouch = tch;",
           "",
+          "  if (state == 0 && locked) {",
+          "    if (tch) {",
+          "      if (lockHoldStart == 0) lockHoldStart = now;",
+          "      if (now - lockHoldStart >= 3000) {",
+          "        locked = false;",
+          "        lockHoldStart = 0;",
+          "        Serial.println(\"touch unlocked\");",
+          "        mainFull = true;",
+          "      }",
+          "    } else {",
+          "      lockHoldStart = 0;",
+          "    }",
+          "  }",
+          "",
           "  if (state == 0) {",
-          "    if (sw && !tchScrubbed) {",
+          "    // shake to shuffle (deliberate motion; works even while touch-locked)",
+          "    float axv = imuAX();",
+          "    float ayv = imuAY();",
+          "    if ((abs(axv) > 1.5 || abs(ayv) > 1.5) && now - shakeLast > 1500) {",
+          "      shakeLast = now;",
+          "      int n = mediaTrackCount();",
+          "      if (n > 1) {",
+          "        int r = mediaTrackIndex();",
+          "        while (r == mediaTrackIndex()) r = random(n);",
+          "        pendingDir = 1;",
+          "        mediaSetTrack(r);",
+          "        Serial.println(\"shake shuffle\");",
+          "      }",
+          "    }",
+          "    if (sw && !tchScrubbed && !locked) {",
           "      if (sd == 1) {",
           "        pendingDir = 1;",
           "        mediaNext();",
@@ -3101,7 +3164,7 @@
           "        Serial.println(\"list open\");",
           "      }",
           "    }",
-          "    if (tch && longPress(pauseVals[pauseIdx])) {",
+          "    if (tch && !locked && longPress(pauseVals[pauseIdx])) {",
           "      mediaToggle();",
           "      curPlaying = mediaIsPlaying();",
           "      infoDirty = true;",
@@ -3128,11 +3191,12 @@
           "        else stepValue(-1);",
           "      }",
           "    }",
-          "    if ((page == 0 || page == 7) && !pActive && !portraitMode) {",
+          "    if ((page == 0 || page == 7 || page == 9) && !pActive && !portraitMode) {",
           "      if (tch) {",
           "        if (pageHoldStart == 0) pageHoldStart = now;",
           "        int need = 800;",
           "        if (page == 7) need = 900;",
+          "        if (page == 9) need = 3000;",
           "        if (!pageHoldFired && now - pageHoldStart >= need) {",
           "          pageHoldFired = true;",
           "          if (page == 0) {",
@@ -3143,6 +3207,14 @@
           "              btStartPairing();",
           "              Serial.println(\"bt pairing\");",
           "            }",
+          "          }",
+          "          if (page == 9) {",
+          "            locked = true;",
+          "            Serial.println(\"touch locked\");",
+          "            state = 0;",
+          "            mActive = false;",
+          "            mExit = false;",
+          "            mainFull = true;",
           "          }",
           "          if (page == 7) {",
           "            flipped = !flipped;",
@@ -3237,7 +3309,7 @@
           "      settingsDirty = false;",
           "    }",
           "  } else if (state == 1) {",
-          "    if (mActive || pActive || bActive || settingsDirty || tchActive || page == 0 || page == 7) {",
+          "    if (mActive || pActive || bActive || settingsDirty || tchActive || page == 0 || page == 7 || page == 9) {",
           "      drawSettings();",
           "      settingsDirty = false;",
           "    }",
@@ -3732,8 +3804,8 @@
       var dx = e.clientX - (r.left + r.width / 2);
       var dy = e.clientY - (r.top + r.height / 2);
       var max = r.width / 2 - 15;
-      var len = Math.sqrt(dx * dx + dy * dy);
-      if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+      dx = Math.max(-max, Math.min(max, dx)); // square pad: axes clamp independently, so the corners (full tilt on both axes) are reachable
+      dy = Math.max(-max, Math.min(max, dy));
       setTilt(dx / max, dy / max, true);
     }
     orbEl.addEventListener("pointerdown", function (e) {

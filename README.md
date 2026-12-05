@@ -20,7 +20,7 @@ The whole simulator is that one file.
   perf overlay (FPS, loop time, draw calls), and a changed-pixel overlay that
   highlights which pixels each frame repainted.
 - Controls: battery slider plus a battery model (charging toggle, drain rates,
-  power-off at 0%), IMU tilt sliders and a press-and-drag tilt orb, brightness,
+  power-off at 0%), IMU tilt sliders and a press-and-drag square tilt pad (it lives in the tilt settings; the square pad reaches full tilt on both axes at once, which the round orb could not), brightness,
   a writable virtual SD card, and input recording & replay.
 - Sketch files: Download .ino, Open .ino, and a named sketch library
   (library saves last for the browser session only).
@@ -34,10 +34,14 @@ now-playing screen (song, album, artist, a generated art block per track, a
 smoothly interpolated progress bar, an "up next" line, and a sleep countdown
 chip when a sleep timeout is set), swipe left for next track, swipe right for
 previous track (or restart if more than 3 seconds in), a long hold to
-play/pause, swipe down for a tap-to-play track list, B2 for next track, and
-settings on B1 that slide up from below. Each setting — BT connect,
-brightness, time till sleep, swipe gate, time to pause, volume, play mode
-(shuffle / repeat), hold-to-flip, and a gestures reference page — has its own
+play/pause, swipe down for a tap-to-play track list, B2 for next track,
+shaking the device shuffles to a random track, and settings on B1 that
+slide up from below (inside settings, B2 scrolls to the next page). Each
+setting — BT connect, brightness, time till sleep, swipe gate, time to
+pause, volume, play mode (shuffle / repeat), hold-to-flip, a gestures
+reference page, and a touch lock (hold the screen 3 seconds on the Lock
+page to lock touch and return to now playing; hold 3 seconds again to
+unlock) — has its own
 page; swipe up/down moves between pages. All transitions are smooth rolling
 slides whose parameters (durations, distances, edge-zone width, snap
 stickiness) are exposed as named constants at the top of the sketch, and a
@@ -94,10 +98,12 @@ exactly what is supported.
 
 ## Test status
 
-Verified with automated harnesses driving the page's real script: 52/52
+Verified with automated harnesses driving the page's real script: 61/61
 checks passed — all five examples build and run, and the Music Player checks
 cover the song roll, B2 next-track, hold play/pause, the track list jump,
-all nine settings pages, finger-position scrubbing (brightness, sleep,
+all ten settings pages, B2 page scrolling, the touch lock and unlock holds,
+shake-to-shuffle, the square tilt pad reaching full tilt in the corners,
+finger-position scrubbing (brightness, sleep,
 swipe gate in percent, volume), edge-tap stepping, sleep applying on
 release, the play-mode page (shuffle toggle, repeat cycling), hold-to-flip,
 the end-of-pages bounce, settings closing, the host sleep-timeout panel,
